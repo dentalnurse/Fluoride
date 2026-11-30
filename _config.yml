@@ -1,8 +1,10 @@
+# Dental Nurse Training Blog Configuration
 title: "Dental Nurse Training"
 description: "Clinical guidance for registered dental nurses on fluoride varnish application."
 url: "https://fluoride.dentalnurse.training"
 baseurl: ""
 
+# Jekyll build settings
 markdown: kramdown
 permalink: /blog/:slug/
 
@@ -11,3 +13,4 @@ collections:
     output: true
 
 future: false
+show_drafts: false
