@@ -14,3 +14,7 @@ collections:
 
 future: false
 show_drafts: false
+
+# Exclude blog directory from Jekyll processing - serve static HTML files only
+exclude:
+  - blog/
