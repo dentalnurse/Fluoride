@@ -444,7 +444,7 @@
         promptEmail(
           l.email,
           'Your Dental Nurse Training Fluoride Varnish Certificate course is now active',
-          'Dear ' + l.name + ',\n\nCongratulations! Your Dental Nurse Training Fluoride Varnish Application Course course is now active.\n\nYou can log in at:\nhttps://dentalnurse.github.io/Fluoride/login.html\n\nUse your email address (' + l.email + ') and the password you were sent separately.\n\nWork through the 5 theory modules in order, pass each quiz, then complete your written tasks, clinical logbook, case studies and final reflection.\n\nCourse duration: 4 months from today.\n\nIf you have any questions, please reply to this email or contact emily@dentalnurse.training.\n\nGood luck!\n\nEmily Bremner\nDental Nurse Training'
+          'Dear ' + l.name + ',\n\nCongratulations! Your Dental Nurse Training Fluoride Varnish Application Course course is now active.\n\nYou can log in at:\nhttps://fluoride.dentalnurse.training/login.html\n\nUse your email address (' + l.email + ') and the password you were sent separately.\n\nWork through the 5 theory modules in order, pass each quiz, then complete your written tasks, clinical logbook, case studies and final reflection.\n\nCourse duration: 4 months from today.\n\nIf you have any questions, please reply to this email or contact emily@dentalnurse.training.\n\nGood luck!\n\nEmily Bremner\nDental Nurse Training'
         );
       }
       updateStats();
@@ -611,7 +611,7 @@
       promptEmail(
         l.email,
         'Welcome to your Dental Nurse Training Fluoride Varnish Application Certificate',
-        'Dear ' + l.name + ',\n\nWelcome to the Dental Nurse Training Fluoride Varnish Application Course!\n\nYour course is now active. You can log in at any time here:\nhttps://dentalnurse.github.io/Fluoride/login.html\n\nUse your email address (' + l.email + ') and the password you chose when you enrolled.\n\nYour course gives you access to:\n• 5 theory modules with end-of-module quizzes\n• Written tasks, clinical logbook, and case studies\n• A final reflective account\n• Your CPD certificate on completion\n\nYou have 4 months to complete the course. If you have any questions at any point, just reply to this email.\n\nGood luck — we\'re looking forward to supporting you through the course!\n\nKind regards,\nEmily Bremner\nDental Nurse Training\nemily@dentalnurse.training'
+        'Dear ' + l.name + ',\n\nWelcome to the Dental Nurse Training Fluoride Varnish Application Course!\n\nYour course is now active. You can log in at any time here:\nhttps://fluoride.dentalnurse.training/login.html\n\nUse your email address (' + l.email + ') and the password you chose when you enrolled.\n\nYour course gives you access to:\n• 5 theory modules with end-of-module quizzes\n• Written tasks, clinical logbook, and case studies\n• A final reflective account\n• Your CPD certificate on completion\n\nYou have 4 months to complete the course. If you have any questions at any point, just reply to this email.\n\nGood luck — we\'re looking forward to supporting you through the course!\n\nKind regards,\nEmily Bremner\nDental Nurse Training\nemily@dentalnurse.training'
       );
     };
 
@@ -620,7 +620,7 @@
       if (!l) return;
       const days  = daysUntilExpiry(l);
       const daysStr = days !== null ? days + ' days' : 'shortly';
-      const extLink = 'https://dentalnurse.github.io/Fluoride/extension-payment.html'
+      const extLink = 'https://fluoride.dentalnurse.training/extension-payment.html'
         + '?name='  + encodeURIComponent(l.name)
         + '&email=' + encodeURIComponent(l.email);
       // Queue Emily's self-reminder second so it shows after the learner email is sent
@@ -888,12 +888,12 @@
       if (l) {
         const typeLabels = { written: 'Written Tasks', practical: 'Practical Portfolio', reflection: 'Final Reflection' };
         const message = amendmentsRequested
-          ? 'I have reviewed your ' + typeLabels[type] + ' and require amendments. Please see the feedback in your course dashboard and resubmit.\n\nPlease log in to view it:\nhttps://dentalnurse.github.io/Fluoride/login.html'
-          : 'I have reviewed your ' + typeLabels[type] + ' and feedback is now available in your course dashboard.\n\nPlease log in to view it:\nhttps://dentalnurse.github.io/Fluoride/login.html';
+          ? 'I have reviewed your ' + typeLabels[type] + ' and require amendments. Please see the feedback in your course dashboard and resubmit.\n\nPlease log in to view it:\nhttps://fluoride.dentalnurse.training/login.html'
+          : 'I have reviewed your ' + typeLabels[type] + ' and feedback is now available in your course dashboard.\n\nPlease log in to view it:\nhttps://fluoride.dentalnurse.training/login.html';
         promptEmail(
           l.email,
           'Feedback available: ' + typeLabels[type] + ' - Dental Nurse Training Fluoride Varnish Certificate',
-          'Hi ' + l.name + ',\n\nI have reviewed your ' + typeLabels[type] + ' and feedback is now available in your course dashboard.\n\nPlease log in to view it:\nhttps://dentalnurse.github.io/Fluoride/login.html\n\nIf you have any questions, please reply to this email.\n\nKind regards,\nEmily Bremner\nDental Nurse Training'
+          'Hi ' + l.name + ',\n\nI have reviewed your ' + typeLabels[type] + ' and feedback is now available in your course dashboard.\n\nPlease log in to view it:\nhttps://fluoride.dentalnurse.training/login.html\n\nIf you have any questions, please reply to this email.\n\nKind regards,\nEmily Bremner\nDental Nurse Training'
         );
       }
     };
@@ -911,13 +911,13 @@
           promptEmail(
             l.email,
             'Congratulations - You have completed the Dental Nurse Training Fluoride Varnish Application Certificate!',
-            'Congratulations ' + l.name + '!\n\nWhat an achievement! You have successfully passed all three assessments for the Dental Nurse Training Fluoride Varnish Application Course.\n\nYour certificate is now available to view and download from your course dashboard:\nhttps://dentalnurse.github.io/Fluoride/login.html\n\nThis certificate records 10 hours of verifiable CPD against GDC Outcomes C and D. You can use it as evidence of your CPD in your GDC Enhanced CPD record.\n\nAs a final request — it would mean a great deal to us if you could take 2 minutes to share your feedback on the course. Your thoughts help us improve the experience for future learners:\nhttps://forms.gle/SS25kq76yMiAPKiJA\n\nThank you for choosing Dental Nurse Training. It has been a pleasure supporting you through this qualification.\n\nKind regards,\nEmily Bremner\nDental Nurse Training\nemily@dentalnurse.training'
+            'Congratulations ' + l.name + '!\n\nWhat an achievement! You have successfully passed all three assessments for the Dental Nurse Training Fluoride Varnish Application Course.\n\nYour certificate is now available to view and download from your course dashboard:\nhttps://fluoride.dentalnurse.training/login.html\n\nThis certificate records 10 hours of verifiable CPD against GDC Outcomes C and D. You can use it as evidence of your CPD in your GDC Enhanced CPD record.\n\nAs a final request — it would mean a great deal to us if you could take 2 minutes to share your feedback on the course. Your thoughts help us improve the experience for future learners:\nhttps://forms.gle/SS25kq76yMiAPKiJA\n\nThank you for choosing Dental Nurse Training. It has been a pleasure supporting you through this qualification.\n\nKind regards,\nEmily Bremner\nDental Nurse Training\nemily@dentalnurse.training'
           );
         } else {
           promptEmail(
             l.email,
             'Assessment passed: ' + typeLabels[type] + ' - Dental Nurse Training Fluoride Varnish Certificate',
-            'Congratulations ' + l.name + '!\n\nGreat news - your ' + typeLabels[type] + ' has been marked as passed!\n\nLog in to your dashboard to see your progress:\nhttps://dentalnurse.github.io/Fluoride/login.html\n\nWell done and keep up the great work!\n\nKind regards,\nEmily Bremner\nDental Nurse Training'
+            'Congratulations ' + l.name + '!\n\nGreat news - your ' + typeLabels[type] + ' has been marked as passed!\n\nLog in to your dashboard to see your progress:\nhttps://fluoride.dentalnurse.training/login.html\n\nWell done and keep up the great work!\n\nKind regards,\nEmily Bremner\nDental Nurse Training'
           );
         }
       }
@@ -944,7 +944,7 @@
         learnerName: l.name, supName: s.name, supGdc: s.gdc, supEmail: s.email,
         token, pending: true,
       });
-      const link = 'https://dentalnurse.github.io/Fluoride/supervisor-agreement.html?t=' + token;
+      const link = 'https://fluoride.dentalnurse.training/supervisor-agreement.html?t=' + token;
       showToast('Supervisor link generated ✅', 'success');
       promptEmail(
         s.email,
@@ -967,7 +967,7 @@
       promptEmail(
         l.email,
         'Supervisor approved - Dental Nurse Training Fluoride Varnish Certificate',
-        'Hi ' + l.name + ',\n\nGreat news! Your supervisor ' + s.name + ' has been approved and is now confirmed for your clinical logbook.\n\nYou can view the status of all your supervisors in your course dashboard:\nhttps://dentalnurse.github.io/Fluoride/login.html\n\nKind regards,\nEmily Bremner\nDental Nurse Training'
+        'Hi ' + l.name + ',\n\nGreat news! Your supervisor ' + s.name + ' has been approved and is now confirmed for your clinical logbook.\n\nYou can view the status of all your supervisors in your course dashboard:\nhttps://fluoride.dentalnurse.training/login.html\n\nKind regards,\nEmily Bremner\nDental Nurse Training'
       );
       openLearnerModal(learnerId);
     };

@@ -33,7 +33,7 @@ const STRIPE_PAYMENT_URL     = "https://buy.stripe.com/00wbJ21Ik48M0jf5OTbZe08";
 const STRIPE_EXTENSION_URL   = "https://buy.stripe.com/8x2aEYdr2gVy4zvcdhbZe09";
 const COURSE_PRICE           = "£150";
 const COURSE_ORIGINAL_PRICE  = "";
-const EXTENSION_FEE          = "£12";
+const EXTENSION_FEE          = "£15";
 const COURSE_DURATION_MONTHS = 3;
 
 // ── Course structure ─────────────────────────────────────────────────────

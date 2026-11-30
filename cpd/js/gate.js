@@ -1,8 +1,17 @@
+// ⚠️ SOFT-LAUNCH ONLY - NOT PRODUCTION-READY
 // Soft-launch access gate for the not-yet-announced CPD hub.
 // This is a simple shared-passcode screen to keep the section unlisted while
 // it's being built out - it is NOT real security (the passcode is visible to
-// anyone who reads this file). Real access control for learner/admin accounts
-// is handled separately by Firebase Auth once config.js has live credentials.
+// anyone who reads this file).
+//
+// BEFORE PUBLIC LAUNCH: This must be replaced with proper authentication.
+// Options:
+//   1. Use Firebase Custom Claims for authorized learners
+//   2. Implement server-side session validation
+//   3. Use properly managed environment-based tokens
+//
+// Real access control for learner/admin accounts is handled separately by
+// Firebase Auth once config.js has live credentials.
 (function () {
   var PASSCODE = '7774';
   var STORAGE_KEY = 'cpd_gate_unlocked';
