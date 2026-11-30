@@ -82,11 +82,6 @@
   <div class="container">
     <div class="pay-layout">
       <div>
-        <div class="preview-banner">
-          <span>🔧</span>
-          <span><strong>Preview mode:</strong> Stripe online payment is coming soon. This screen demonstrates the payment flow - no real payment is taken.</span>
-        </div>
-
         <div class="pay-card">
           <h2>💳 Card details</h2>
           <div class="card-icons">
@@ -203,27 +198,12 @@
     });
 
     window.processPayment = function() {
-      const cardName   = document.getElementById('cardName').value.trim();
-      const cardNumber = document.getElementById('cardNumber').value.replace(/\s/g, '');
-      const cardExpiry = document.getElementById('cardExpiry').value.trim();
-      const cardCVV    = document.getElementById('cardCVV').value.trim();
-      const errEl      = document.getElementById('payError');
-      errEl.style.display = 'none';
-
-      if (!cardName) { errEl.textContent = 'Please enter the name on your card.'; errEl.style.display = 'block'; return; }
-      if (cardNumber.length < 16) { errEl.textContent = 'Please enter a valid 16-digit card number.'; errEl.style.display = 'block'; return; }
-      if (cardExpiry.replace(/\s/g, '').length < 4) { errEl.textContent = 'Please enter a valid expiry date.'; errEl.style.display = 'block'; return; }
-      if (cardCVV.length < 3) { errEl.textContent = 'Please enter your 3 or 4-digit security code.'; errEl.style.display = 'block'; return; }
-
-      const overlay = document.getElementById('processingOverlay');
-      const msgEl   = document.getElementById('processingMsg');
-      document.getElementById('payBtn').disabled = true;
-      overlay.classList.add('active');
-
-      setTimeout(() => { msgEl.textContent = 'Verifying card details...'; }, 800);
-      setTimeout(() => { msgEl.textContent = 'Authorising payment...'; }, 1800);
-      setTimeout(() => { msgEl.textContent = 'Payment confirmed! Updating your access...'; }, 2800);
-      setTimeout(() => { window.location.href = 'extension-success.html'; }, 3800);
+      if (!STRIPE_EXTENSION_URL || STRIPE_EXTENSION_URL.includes('YOUR_PAYMENT_LINK')) {
+        document.getElementById('payError').textContent = 'Payment link not configured. Please contact support.';
+        document.getElementById('payError').style.display = 'block';
+        return;
+      }
+      window.location.href = STRIPE_EXTENSION_URL;
     };
   </script>
 </body>
