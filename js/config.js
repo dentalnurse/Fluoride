@@ -30,8 +30,8 @@ const ADMIN_EMAIL = ADMIN_EMAILS[0]; // kept for backwards compatibility
 // ── Stripe payment link ──────────────────────────────────────────────────
 // Create a payment link in your Stripe dashboard and paste the URL here
 const STRIPE_PAYMENT_URL     = "https://buy.stripe.com/YOUR_PAYMENT_LINK";
-const COURSE_PRICE           = "£120";
-const COURSE_ORIGINAL_PRICE  = "£150";
+const COURSE_PRICE           = "£150";
+const COURSE_ORIGINAL_PRICE  = "";
 const EXTENSION_FEE          = "£12";
 const COURSE_DURATION_MONTHS = 3;
 
