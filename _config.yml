@@ -1,1 +1,13 @@
-theme: null
+title: "Dental Nurse Training"
+description: "Clinical guidance for registered dental nurses on fluoride varnish application."
+url: "https://fluoride.dentalnurse.training"
+baseurl: ""
+
+markdown: kramdown
+permalink: /blog/:slug/
+
+collections:
+  posts:
+    output: true
+
+future: false
