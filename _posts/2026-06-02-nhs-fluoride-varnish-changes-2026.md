@@ -1,5 +1,6 @@
 ---
 title: "NHS Fluoride Varnish Changes 2026 - What Dental Nurses Need 
+layout: post
 to Know"
 date: 2026-06-02
 description: "From April 2026, suitably trained dental nurses working 

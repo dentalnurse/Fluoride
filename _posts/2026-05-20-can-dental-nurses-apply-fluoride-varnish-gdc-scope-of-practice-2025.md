@@ -1,5 +1,6 @@
 ---
 title: "Can Dental Nurses Apply Fluoride Varnish? GDC Scope of 
+layout: post
 Practice Explained (2025)"
 date: 2026-05-20
 description: "Yes, registered dental nurses can apply fluoride varnish 

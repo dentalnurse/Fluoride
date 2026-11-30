@@ -1,5 +1,6 @@
 ---
 title: "Managing Fluoride Varnish Refusal: What to Say and What to 
+layout: post
 Document"
 date: 2026-10-01
 description: "Patients and parents sometimes refuse fluoride varnish. 

@@ -1,5 +1,6 @@
 ---
 title: "How to Apply Fluoride Varnish: A Step-by-Step Guide for Dental Nurses"
+layout: post
 date: 2026-04-10
 description: "What dental nurses need to know about applying fluoride 
 varnish safely -- from assessment and consent through to documentation 

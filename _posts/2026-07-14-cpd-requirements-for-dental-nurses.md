@@ -1,5 +1,6 @@
 ---
 title: "CPD Requirements for Dental Nurses: What You Actually Need 
+layout: post
 to Know"
 date: 2026-07-14
 description: "A plain-English guide to GDC CPD requirements for 

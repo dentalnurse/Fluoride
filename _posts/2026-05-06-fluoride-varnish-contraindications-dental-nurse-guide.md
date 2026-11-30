@@ -1,5 +1,6 @@
 ---
 title: "Fluoride Varnish Contraindications: What Every Dental Nurse 
+layout: post
 Needs to Know"
 date: 2026-05-06
 description: "Before applying fluoride varnish, you need to screen 

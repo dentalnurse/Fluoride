@@ -1,5 +1,6 @@
 ---
 title: "What Delivering Better Oral Health Actually Means for Dental 
+layout: post
 Nurses"
 date: 2026-08-01
 description: "DBOH gets referenced constantly in dental nursing but 

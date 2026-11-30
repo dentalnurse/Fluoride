@@ -1,5 +1,6 @@
 ---
 title: "Where Can Fluoride Varnish Take Your Career? Further 
+layout: post
 Qualifications for Dental Nurses"
 date: 2026-07-01
 description: "Fluoride varnish is a brilliant first step into extended 

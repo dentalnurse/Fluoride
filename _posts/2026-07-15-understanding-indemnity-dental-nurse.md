@@ -1,5 +1,6 @@
 ---
 title: "Understanding Indemnity as a Dental Nurse: Common Questions 
+layout: post
 Answered"
 date: 2026-07-15
 description: "Indemnity is a legal requirement for every registered 
