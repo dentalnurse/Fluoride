@@ -15,7 +15,7 @@ service cloud.firestore {
         (request.auth.token.email == 'emily@dentalnurse.training' ||
          request.auth.token.email == 'erica@dentalnurse.training');
       allow create: if request.auth != null;
-      allow update: if true;
+      allow update: if request.auth != null;
       allow delete: if request.auth != null &&
         (request.auth.token.email == 'emily@dentalnurse.training' ||
          request.auth.token.email == 'erica@dentalnurse.training');
@@ -27,7 +27,7 @@ service cloud.firestore {
         (request.auth.token.email == 'emily@dentalnurse.training' ||
          request.auth.token.email == 'erica@dentalnurse.training');
       allow create: if request.auth != null;
-      allow update: if true;
+      allow update: if request.auth != null;
       allow delete: if request.auth != null &&
         (request.auth.token.email == 'emily@dentalnurse.training' ||
          request.auth.token.email == 'erica@dentalnurse.training');
@@ -48,8 +48,11 @@ service cloud.firestore {
     }
 
     match /pendingEnrolments/{email} {
-      allow create: if true;
-      allow update: if true;
+      allow create: if request.auth != null;
+      allow update: if request.auth != null &&
+        (request.auth.token.email == email ||
+         request.auth.token.email == 'emily@dentalnurse.training' ||
+         request.auth.token.email == 'erica@dentalnurse.training');
       allow get: if request.auth != null &&
         (request.auth.token.email == email ||
          request.auth.token.email == 'emily@dentalnurse.training' ||
