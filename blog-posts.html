@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Blog - Clinical Guidance for Dental Nurses</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="css/style.css"/>
+  <style>
+    .blog-index { max-width: 820px; margin: 2rem auto; padding: 0 1.5rem; display: grid; gap: 1.5rem; }
+    .post-card { display: block; padding: 2rem; background: #fff; border: 1px solid #D8EBEC; border-radius: 16px; text-decoration: none; transition: all 0.2s; color: inherit; }
+    .post-card:hover { border-color: #00747A; box-shadow: 0 4px 16px rgba(0, 116, 122, 0.12); transform: translateY(-2px); }
+    .post-date { font-size: 0.8rem; color: #6B6B6B; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 0.75rem; font-weight: 600; }
+    .post-card h2 { font-size: 1.35rem; font-weight: 700; color: #005A5F; margin-bottom: 0.75rem; line-height: 1.4; }
+    .post-card .excerpt { font-size: 0.95rem; color: #3D3D3D; line-height: 1.6; margin-bottom: 1rem; }
+    .post-card .read-more { color: #00747A; font-weight: 600; font-size: 0.95rem; }
+    .post-card:hover .read-more { color: #005A5F; }
+  </style>
+</head>
+<body>
+  <nav class="nav">
+    <div class="nav-inner">
+      <a href="index.html" class="nav-logo">
+        <img src="https://dentalnurse.training/wp-content/uploads/2023/05/WEBLOGO.png" alt="Dental Nurse Training" style="height:56px" onerror="this.style.display='none';this.nextElementSibling.style.display='block'"/>
+        <span class="nav-logo-text" style="display:none">Dental Nurse Training</span>
+      </a>
+      <div class="nav-right">
+        <a href="dashboard.html" class="btn btn-outline btn-sm">My course</a>
+      </div>
+    </div>
+  </nav>
+
+  <div style="background:linear-gradient(135deg,var(--teal-dark) 0%,var(--teal) 100%);padding:3rem 0 2.5rem">
+    <div class="container">
+      <span style="font-size:0.72rem;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:rgba(255,255,255,0.6)">Dental Nurse Training</span>
+      <h1 style="color:#fff;font-size:clamp(1.8rem,3.5vw,2.5rem);margin:0.4rem 0 0.5rem">Clinical Guidance Blog</h1>
+      <p style="color:rgba(255,255,255,0.75);max-width:520px;margin:0">
+        Practical articles on fluoride varnish, GDC standards and extended duties for registered dental nurses.
+      </p>
+    </div>
+  </div>
+
+  <div class="blog-index" id="postsContainer">
+    <p style="color:var(--ink-light)">Loading posts...</p>
+  </div>
+
+  <footer style="background:var(--teal-dark);color:rgba(255,255,255,0.7);padding:2rem 0 1.5rem;margin-top:3rem">
+    <div class="container">
+      <p style="font-size:0.76rem;color:rgba(255,255,255,0.35);text-align:center">© 2025 Dental Nurse Training Ltd. This is a Dental Nurse Training certificate and is not awarded by NEBDN.</p>
+    </div>
+  </footer>
+
+  <script>
+    // Blog posts data
+    const posts = [
+      {
+        date: "10 April 2026",
+        title: "How to Apply Fluoride Varnish: A Step-by-Step Guide for Dental Nurses",
+        excerpt: "What dental nurses need to know about applying fluoride varnish safely -- from assessment and consent through to documentation and aftercare.",
+        url: "/blog/how-to-apply-fluoride-varnish-step-by-step-guide-dental-nurses/"
+      },
+      {
+        date: "6 May 2026",
+        title: "Fluoride Varnish Contraindications: Dental Nurse Guide",
+        excerpt: "Understanding when NOT to apply fluoride varnish and how to manage patients with contraindications safely.",
+        url: "/blog/fluoride-varnish-contraindications-dental-nurse-guide/"
+      },
+      {
+        date: "20 May 2026",
+        title: "Can Dental Nurses Apply Fluoride Varnish? GDC Scope of Practice 2025",
+        excerpt: "What the GDC says about extended duties, training requirements, and the legal scope of practice for fluoride varnish application.",
+        url: "/blog/can-dental-nurses-apply-fluoride-varnish-gdc-scope-of-practice-2025/"
+      },
+      {
+        date: "2 June 2026",
+        title: "NHS Fluoride Varnish Changes 2026",
+        excerpt: "Updates to NHS guidance on fluoride varnish application programmes and patient eligibility criteria.",
+        url: "/blog/nhs-fluoride-varnish-changes-2026/"
+      },
+      {
+        date: "1 July 2026",
+        title: "Further Qualifications for Dental Nurses",
+        excerpt: "Exploring extended duties, post-registration qualifications and career development pathways in dentistry.",
+        url: "/blog/further-qualifications-for-dental-nurses/"
+      },
+      {
+        date: "14 July 2026",
+        title: "CPD Requirements for Dental Nurses",
+        excerpt: "Understanding GDC continuing professional development requirements and how to meet your annual CPD targets.",
+        url: "/blog/cpd-requirements-for-dental-nurses/"
+      },
+      {
+        date: "15 July 2026",
+        title: "Understanding Indemnity Insurance for Dental Nurses",
+        excerpt: "What indemnity insurance covers, why it's essential, and how to choose the right provider for your practice.",
+        url: "/blog/understanding-indemnity-dental-nurse/"
+      },
+      {
+        date: "1 August 2026",
+        title: "What is Delivering Better Oral Health?",
+        excerpt: "A deep dive into the government's oral health prevention framework and implications for dental professionals.",
+        url: "/blog/what-is-delivering-better-oral-health/"
+      },
+      {
+        date: "1 October 2026",
+        title: "Managing Fluoride Varnish Refusal",
+        excerpt: "Strategies for handling patient concerns and refusals of fluoride varnish application with confidence and professionalism.",
+        url: "/blog/managing-fluoride-varnish-refusal/"
+      }
+    ];
+
+    // Render posts
+    const container = document.getElementById('postsContainer');
+    container.innerHTML = posts.map(post => `
+      <a href="${post.url}" class="post-card">
+        <div class="post-date">${post.date}</div>
+        <h2>${post.title}</h2>
+        <p class="excerpt">${post.excerpt}</p>
+        <span class="read-more">Read article &rsaquo;</span>
+      </a>
+    `).join('');
+  </script>
+</body>
+</html>
