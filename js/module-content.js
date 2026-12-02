@@ -26,12 +26,12 @@ const MODULE_CONTENT = {
 <h3>How fluoride prevents caries - three mechanisms</h3>
 <ul>
   <li><strong>Remineralisation:</strong> Fluoride ions are incorporated into demineralised enamel, forming <strong>fluorapatite</strong> - significantly more acid-resistant than the original hydroxyapatite. The repaired surface is stronger than before.</li>
-  <li><strong>Inhibition of demineralisation:</strong> When fluoride is present in plaque fluid, it slows the rate at which acid dissolves enamel mineral - effectively raising the pH threshold at which dissolution occurs.</li>
+  <li><strong>Inhibition of demineralisation:</strong> When fluoride is present in plaque fluid, it slows the rate at which acid dissolves enamel mineral - effectively lowering the pH at which enamel starts to dissolve (fluorapatite does not begin to dissolve until around pH 4.5, compared with 5.5 for normal enamel).</li>
   <li><strong>Antibacterial action:</strong> Fluoride inhibits key enzyme systems in <em>S. mutans</em>, reducing its ability to produce acid and adhere to tooth surfaces.</li>
 </ul>
 
 <h3>The evidence base - Delivering Better Oral Health</h3>
-<p><strong>Delivering Better Oral Health (DBOH)</strong>, published by NHS England, is the primary evidence-based preventive guidance for UK dental practice. It recommends fluoride varnish for children and adults at moderate to high caries risk at intervals determined by the prescribing dentist based on individual risk assessment. Specific dosing and application frequency should be prescribed by a dentist and may vary according to the product used - always follow the prescribing dentist's direction and the product manufacturer's guidance.</p>
+<p><strong>Delivering Better Oral Health (DBOH)</strong>, published by the Office for Health Improvement and Disparities with NHS England, is the primary evidence-based preventive guidance for UK dental practice. It recommends fluoride varnish for children and adults at moderate to high caries risk at intervals determined by the prescribing dentist based on individual risk assessment. Specific dosing and application frequency should be prescribed by a dentist and may vary according to the product used - always follow the prescribing dentist's direction and the product manufacturer's guidance.</p>
 <p>Systematic reviews show fluoride varnish reduces caries by approximately <strong>37% in the primary dentition</strong> and <strong>43% in the permanent dentition</strong>.</p>
 
 <h3>Caries risk assessment</h3>
@@ -70,7 +70,7 @@ const MODULE_CONTENT = {
 <h2>Module 2 - Patient Assessment and Communication</h2>
 
 <h3>Why assessment matters</h3>
-<p>Before every fluoride varnish application, a focused intra-oral assessment is required. This is not optional - it forms part of your duty of care and is a GDC requirement. The assessment serves two purposes: to confirm there are no contraindications, and to identify any mucosal or dental abnormalities that require referral.</p>
+<p>Before every fluoride varnish application, a focused intra-oral assessment is required. This is not optional - it forms part of your duty of care to the patient. You are checking, not diagnosing. The assessment serves two purposes: to confirm there are no contraindications, and to identify any mucosal or dental abnormalities that require referral.</p>
 <p>You are not expected to diagnose pathology. You are expected to recognise what is normal, identify what is not, and refer appropriately.</p>
 
 <h3>The pre-application assessment</h3>
@@ -195,7 +195,7 @@ const MODULE_CONTENT = {
   <li><strong>Obtain consent.</strong> Re-confirm consent with patient or parent/carer. Explain the procedure. Document in the record.</li>
   <li><strong>Isolate.</strong> Retract cheek, place cotton wool rolls in buccal sulci, position saliva ejector. The aim is to keep teeth as dry as possible.</li>
   <li><strong>Dry the teeth.</strong> Use the three-in-one syringe or cotton pledgets. This is essential - varnish adheres poorly to wet surfaces.</li>
-  <li><strong>Load the brush.</strong> Total dose is 0.25-0.5 ml per patient. Do not overload.</li>
+  <li><strong>Load the brush.</strong> Use only the amount the prescription and product guidance allow. For Duraphat (22,600 ppm) the maximum per application is 0.25 ml for primary teeth, 0.40 ml for mixed dentition and 0.75 ml for permanent teeth. Do not overload.</li>
   <li><strong>Apply systematically - posterior to anterior.</strong> Prioritise: occlusal pits and fissures, approximal margins, exposed root surfaces, white spot lesions. Apply a thin, even coat to all surfaces.</li>
   <li><strong>Work quadrant by quadrant.</strong> Replace cotton wool rolls as they become saturated.</li>
   <li><strong>Remove isolation carefully.</strong> Ask the patient to close - varnish sets on contact with saliva.</li>
@@ -214,7 +214,7 @@ const MODULE_CONTENT = {
 
 <h3>Aftercare advice</h3>
 <ul>
-  <li>No eating or drinking for <strong>30 minutes</strong></li>
+  <li>Follow the aftercare in the product guidance - times differ between varnishes. For Duraphat: <strong>no eating solid food and no brushing for at least 4 hours</strong></li>
   <li>Avoid hard, sticky or crunchy foods for the rest of the day</li>
   <li>Do not brush teeth until <strong>the following morning</strong> - maximises fluoride contact time</li>
   <li>Yellow or orange tint on teeth is normal and wears off in 24-48 hours</li>
@@ -288,12 +288,13 @@ const MODULE_CONTENT = {
   <p>Check with your indemnity provider before applying fluoride varnish independently. Some policies automatically cover extended duties; others require notification. This is your responsibility - not your employer's. Applying without appropriate indemnity cover leaves you personally liable if something goes wrong.</p>
 </div>
 
-<h3>The NHS Amendment Regulations 2026</h3>
-<p>The <strong>NHS (Primary Dental Services) Amendment Regulations 2026</strong> (in force 1 April 2026) formally recognise standalone fluoride varnish application by a trained dental nurse as an NHS course of treatment, attracting <strong>0.5 UDAs</strong>. Dental nurses can now deliver fluoride varnish as a standalone NHS service - a significant development for the profession. This qualification positions you to take on that role.</p>
+<h3>NHS standalone fluoride varnish (England, from April 2026)</h3>
+<p>The <strong>National Health Service (Primary Dental Services and Dental Charges) (Amendment) Regulations 2026</strong> (in force 1 April 2026, England) created a new standalone NHS course of treatment: a fluoride varnish application by a trained dental nurse, paid at <strong>0.5 UDAs</strong>. It is for <strong>children under 16</strong>, between their check-ups, <strong>under prescription</strong>, with applications <strong>no less than 3 months apart</strong>. Your practice must make sure you are trained, competent and indemnified. This is a significant development for the profession, and this qualification positions you to take on that role.</p>
 
 <h3>Prescription and clinical direction</h3>
-<p>22,600 ppm fluoride varnish must be prescribed by a dentist (or in some settings, a therapist or hygienist with prescribing authority). You must have a valid prescription or written clinical direction before applying. In practice this is often managed through a patient-specific direction (PSD) or patient group direction (PGD) in community settings. Understand the prescribing arrangements in your workplace and ensure you are operating within them.</p>
+<p>22,600 ppm fluoride varnish is a <strong>prescription-only medicine</strong>. As a dental nurse you may only apply it under a prescription for that named patient - a <strong>patient specific direction (PSD)</strong> - from the dentist. Dental nurses <strong>cannot</strong> work under a patient group direction (PGD), and a PSD must be in place even within structured public health programmes. (Dental hygienists and therapists can now supply and administer fluoride varnish themselves under exemptions in the medicines regulations, but this does not allow them to prescribe it for you to apply.) Understand the prescribing arrangements in your workplace and make sure you are working within them.</p>
 
+<div class="callout"><div class="callout-label">Working outside England?</div><p>This course follows the rules for England. If you work in Scotland, Wales or Northern Ireland, some of the law and guidance is different (for example NHS arrangements, decontamination guidance, mental capacity law and record retention). Check your own nation's equivalents with your practice.</p></div>
 <h3>Key legislation</h3>
 <ul>
   <li><strong>Health and Safety at Work Act 1974</strong> - duty on all employees to take reasonable care of their own and others' safety. Employers must provide safe systems of work, training and supervision.</li>
@@ -324,7 +325,7 @@ const MODULE_CONTENT = {
 <p>GDC Principle 8 requires you to raise concerns if patients are at risk - including concerns about a colleague's conduct, patient safety in your workplace, safeguarding concerns, or unsafe working conditions. Raise concerns through practice governance structures first. If not possible or appropriate, contact the GDC, CQC, or NHS England. A failure to raise a genuine concern can itself be treated as professional misconduct.</p>
 
 <h3>Continuing professional development (CPD)</h3>
-<p>The GDC requires dental nurses to complete <strong>150 hours of CPD over a 5-year cycle</strong>, of which 50 hours must be verifiable. Completing this qualification counts towards your verifiable CPD hours.</p>
+<p>The GDC requires dental nurses to complete at least <strong>50 hours of verifiable CPD in each 5-year cycle</strong>, with at least <strong>10 hours in every 2-year period</strong>. Completing this qualification counts towards your verifiable CPD hours.</p>
 
 <hr style="border:none;border-top:1px solid var(--border);margin:2rem 0"/>
 <p style="font-size:0.9rem;color:var(--ink-light)">When you are ready, click <strong>Take the Module 4 Quiz</strong> below to complete this module and unlock Module 5.</p>
@@ -347,12 +348,12 @@ const MODULE_CONTENT = {
 
 <h3>Key facts to have ready</h3>
 <ul>
-  <li>Fluoride is a <strong>naturally occurring mineral</strong> found in food, water and the environment - not a synthetic pharmaceutical</li>
+  <li>Fluoride is a <strong>naturally occurring mineral</strong> found in food, water and the environment. Fluoride varnish itself is a licensed medicine, prescribed by the dentist for the patient's teeth</li>
   <li>Fluoride varnish has been used safely across the UK and western Europe since the <strong>1970s and 1980s</strong></li>
   <li>The dose used in a single application is small, sets rapidly on contact with saliva, and ingestion is negligible</li>
   <li>Fluorosis risk from correctly applied varnish is extremely low - fluorosis is caused by ingestion during tooth development, not topical application</li>
   <li>There is <strong>no credible scientific evidence</strong> linking correctly applied topical fluoride at dental practice concentrations to neurotoxicity, cancer, thyroid disease, or any other systemic condition</li>
-  <li>Endorsed by: <strong>NHS England, NICE, the World Health Organization, the British Dental Association, the British Society of Paediatric Dentistry</strong>, and the Cochrane Collaboration</li>
+  <li>Endorsed by: <strong>NHS England, NICE, the World Health Organization, the British Dental Association, the British Society of Paediatric Dentistry</strong>, and supported by Cochrane systematic reviews</li>
 </ul>
 
 <h3>How to respond - a step-by-step approach</h3>
