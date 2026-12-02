@@ -287,6 +287,7 @@ return '<div class="content-card" style="cursor:' + (allPassed?'pointer':'defaul
     function renderWritten(el) {
       const writtenHistory = learner.writtenSubmissionHistory || [];
       const writtenPrevious = writtenHistory.length > 0 ? writtenHistory[writtenHistory.length - 1] : null;
+      const isEditable = !learner.writtenPassed && (!learner.writtenSubmitted || learner.writtenAmendmentsRequested);
 
       let writtenPrevHtml = '';
       if (learner.writtenAmendmentsRequested && writtenPrevious) {
@@ -295,7 +296,9 @@ return '<div class="content-card" style="cursor:' + (allPassed?'pointer':'defaul
           + '<p style="font-size:0.9rem;color:var(--ink-light);margin-bottom:1rem">Review your last submission to help with amendments:</p>'
           + '<div style="display:flex;flex-direction:column;gap:0.5rem">'
           + (writtenPrevious.submittedAt ? '<div><strong>Submitted:</strong> ' + new Date(writtenPrevious.submittedAt).toLocaleString('en-GB') + '</div>' : '')
-          + (writtenPrevious.fileUrl ? writtenPrevious.fileUrl.split(', ').map((url, i) => '<a href="' + url + '" target="_blank" class="btn btn-outline btn-sm" style="display:inline-block">📥 Download submission ' + (i+1) + '</a>').join(' ') : '')
+          + (writtenPrevious.writtenTask1 ? '<div style="padding:0.75rem;background:#fff;border-radius:4px;border:1px solid #ddd;max-height:200px;overflow-y:auto;font-size:0.85rem"><strong>Task 1 (previous):</strong><br/>' + writtenPrevious.writtenTask1.substring(0, 300) + (writtenPrevious.writtenTask1.length > 300 ? '...' : '') + '</div>' : '')
+          + (writtenPrevious.writtenTask2 ? '<div style="padding:0.75rem;background:#fff;border-radius:4px;border:1px solid #ddd;max-height:200px;overflow-y:auto;font-size:0.85rem"><strong>Task 2 (previous):</strong><br/>' + writtenPrevious.writtenTask2.substring(0, 300) + (writtenPrevious.writtenTask2.length > 300 ? '...' : '') + '</div>' : '')
+          + (writtenPrevious.writtenTask3 ? '<div style="padding:0.75rem;background:#fff;border-radius:4px;border:1px solid #ddd;max-height:200px;overflow-y:auto;font-size:0.85rem"><strong>Task 3 (previous):</strong><br/>' + writtenPrevious.writtenTask3.substring(0, 300) + (writtenPrevious.writtenTask3.length > 300 ? '...' : '') + '</div>' : '')
           + '</div></div>';
       }
 
@@ -309,26 +312,61 @@ return '<div class="content-card" style="cursor:' + (allPassed?'pointer':'defaul
               const isAmendment = sub.isAmendment ? ' (Amendment)' : ' (Initial)';
               return '<div style="padding:0.75rem;background:#fff;border:1px solid #ddd;border-radius:4px;font-size:0.9rem">'
                 + '<div><strong>Version ' + (idx+1) + isAmendment + '</strong> • ' + date + '</div>'
-                + (sub.fileUrl ? '<div style="margin-top:0.5rem">' + sub.fileUrl.split(', ').map((url, i) => '<a href="' + url + '" target="_blank" class="btn btn-outline btn-xs" style="display:inline-block;padding:0.3rem 0.6rem;font-size:0.8rem">📥 File ' + (i+1) + '</a>').join(' ') + '</div>' : '')
+                + (sub.writtenTask1 ? '<div style="margin-top:0.5rem;font-size:0.85rem;color:var(--ink-light)">Task 1: ' + (sub.writtenTask1.length || 0) + ' characters · ' + Math.ceil((sub.writtenTask1.match(/\b\w+\b/g) || []).length) + ' words</div>' : '')
+                + (sub.writtenTask2 ? '<div style="margin-top:0.3rem;font-size:0.85rem;color:var(--ink-light)">Task 2: ' + (sub.writtenTask2.length || 0) + ' characters · ' + Math.ceil((sub.writtenTask2.match(/\b\w+\b/g) || []).length) + ' words</div>' : '')
+                + (sub.writtenTask3 ? '<div style="margin-top:0.3rem;font-size:0.85rem;color:var(--ink-light)">Task 3: ' + (sub.writtenTask3.length || 0) + ' characters · ' + Math.ceil((sub.writtenTask3.match(/\b\w+\b/g) || []).length) + ' words</div>' : '')
                 + '</div>';
             }).join('')
           + '</div></div>';
       }
 
-      el.innerHTML = '<div class="dash-header"><h1>Written Tasks</h1><p>Complete all three written tasks and upload your answers.</p></div>'
-        + (learner.writtenPassed ? '<div class="submission-status status-submitted" style="background:#E8F7EE;color:#1A7F4B;border-color:rgba(26,127,75,0.2)"><span>✅</span> Written tasks passed! Well done.</div>' : learner.writtenAmendmentsRequested ? '<div class="submission-status" style="background:#FEF3C7;color:#92400E;border-color:#FCD34D"><span>✏️</span> Amendments required - please review the feedback and resubmit.</div>' : learner.writtenSubmitted ? '<div class="submission-status status-submitted"><span>📬</span> Written tasks submitted - your assessor will review and provide feedback.</div>' : '')
+      let tasksFormHtml = '';
+      if (isEditable) {
+        const getWordCount = (text) => (text.match(/\b\w+\b/g) || []).length;
+        tasksFormHtml = '<div class="content-card" style="margin-top:1.5rem"><h2>Your written task answers</h2>'
+          + '<p style="margin-bottom:1.5rem;color:var(--ink-light)">Complete all three tasks below. Each task should be 400-600 words. Your work is automatically saved as you type.</p>';
+        for (let i = 1; i <= 3; i++) {
+          const taskText = learner['writtenTask' + i] || '';
+          const wordCount = getWordCount(taskText);
+          const charCount = taskText.length;
+          const isComplete = wordCount >= 400 && wordCount <= 600;
+          const statusColor = charCount === 0 ? 'var(--ink-light)' : isComplete ? '#1A7F4B' : '#FFA500';
+          const statusText = charCount === 0 ? 'Not started' : isComplete ? '✓ Complete' : (wordCount < 400 ? 'Too short' : 'Too long');
+          tasksFormHtml += '<div style="margin-bottom:1.75rem"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem">'
+            + '<label for="writtenTask' + i + '" style="font-weight:600;font-size:0.95rem"><strong>Task ' + i + ':</strong> <span style="font-size:0.85rem;color:var(--ink-light)">(400-600 words)</span></label>'
+            + '<span style="font-size:0.85rem;color:' + statusColor + ';font-weight:700">' + statusText + ' • ' + wordCount + ' words</span>'
+            + '</div>'
+            + '<textarea id="writtenTask' + i + '" style="width:100%;min-height:200px;padding:0.75rem;border:1px solid #ddd;border-radius:4px;font-family:\'Nunito Sans\',sans-serif;font-size:0.95rem;line-height:1.6;resize:vertical" placeholder="Write your answer here..." onchange="saveWrittenTask(' + i + ')" oninput="updateWrittenTaskCount(' + i + ')">' + esc(taskText) + '</textarea>'
+            + '<div style="font-size:0.8rem;color:var(--ink-light);margin-top:0.4rem">' + charCount + ' characters</div>'
+            + '</div>';
+        }
+        tasksFormHtml += '<div style="display:flex;gap:0.75rem;flex-wrap:wrap"><button class="btn btn-outline btn-sm" onclick="saveAllWrittenTasks()">💾 Save all tasks</button><button class="btn btn-primary" id="writtenSubmitBtn" onclick="submitWork(\'written\')">' + (learner.writtenAmendmentsRequested ? 'Resubmit amendments' : 'Submit written tasks') + '</button></div></div>';
+      } else if (learner.writtenSubmitted) {
+        tasksFormHtml = '<div class="content-card" style="margin-top:1.5rem"><h2>Your written task answers</h2>';
+        for (let i = 1; i <= 3; i++) {
+          const taskText = learner['writtenTask' + i] || '';
+          const wordCount = (taskText.match(/\b\w+\b/g) || []).length;
+          tasksFormHtml += '<div style="margin-bottom:1.5rem"><strong>Task ' + i + ':</strong><div style="font-size:0.85rem;color:var(--ink-light);margin-bottom:0.5rem">' + wordCount + ' words</div>'
+            + '<div style="background:#fff;border:1px solid #ddd;padding:1rem;border-radius:4px;line-height:1.6;max-height:300px;overflow-y:auto">' + taskText + '</div></div>';
+        }
+        tasksFormHtml += '</div>';
+      }
+
+      el.innerHTML = '<div class="dash-header"><h1>Written Tasks</h1><p>Complete all three written tasks (400-600 words each).</p></div>'
+        + (learner.writtenPassed ? '<div class="submission-status status-submitted" style="background:#E8F7EE;color:#1A7F4B;border-color:rgba(26,127,75,0.2)"><span>✅</span> Written tasks passed! Well done.</div>' : learner.writtenAmendmentsRequested ? '<div class="submission-status" style="background:#FEF3C7;color:#92400E;border-color:#FCD34D"><span>✏️</span> Amendments required - please review the feedback and resubmit.</div>' : learner.writtenSubmitted ? '<div class="submission-status status-submitted"><span>📬</span> Written tasks submitted - your assessor will review and provide feedback.</span>' : '')
         + writtenPrevHtml
-        + '<div class="content-card"><h2>Three written tasks</h2><p style="margin-bottom:1rem">Download the written tasks document, complete all three tasks, and upload below.</p>'
+        + '<div class="content-card"><h2>Task descriptions</h2>'
         + '<div style="display:grid;gap:1rem;margin:1.25rem 0">'
         + '<div style="padding:1rem;background:var(--teal-pale);border-radius:var(--radius);border-left:4px solid var(--teal)"><strong>Task 1:</strong> Explain the consent process as it applies to fluoride varnish application (400-600 words)</div>'
         + '<div style="padding:1rem;background:var(--teal-pale);border-radius:var(--radius);border-left:4px solid var(--teal)"><strong>Task 2:</strong> Explain your responsibilities as a GDC registrant and the professional and legal requirements when applying fluoride varnish (400-600 words)</div>'
         + '<div style="padding:1rem;background:var(--teal-pale);border-radius:var(--radius);border-left:4px solid var(--teal)"><strong>Task 3:</strong> Explain the science of fluoride and how it prevents dental caries (400-600 words)</div>'
         + '</div>'
-        + '<a href="https://fluoride.dentalnurse.training/DNT_FVA_WrittenTasks.pdf" target="_blank" target="_blank" class="btn btn-outline" style="margin-bottom:1.5rem">📥 Open written tasks sheet</a>'
-        + (!learner.writtenSubmitted || learner.writtenAmendmentsRequested ? '<div class="upload-zone" id="writtenUpload" onclick="document.getElementById(\'writtenFile\').click()"><div class="uz-icon">📎</div><h4>Upload your completed tasks</h4><p>PDF or Word document</p></div><input type="file" id="writtenFile" accept=".pdf,.doc,.docx" style="display:none" onchange="uploadSubmission(\'written\', this)"/><div id="writtenFileList" class="upload-file-list"></div><button class="btn btn-primary" id="writtenSubmitBtn" style="margin-top:1rem;display:none" onclick="submitWork(\'written\')">' + (learner.writtenAmendmentsRequested ? 'Resubmit amendments' : 'Submit written tasks') + '</button>' + writtenHistoryHtml : writtenHistoryHtml)
+        + '<a href="https://fluoride.dentalnurse.training/DNT_FVA_WrittenTasks.pdf" target="_blank" class="btn btn-outline" style="margin-bottom:1.5rem">📥 Open written tasks reference</a>'
+        + '</div>'
+        + tasksFormHtml
+        + writtenHistoryHtml
         + (learner.writtenFeedback ? '<div class="callout" style="margin-top:1.5rem"><div class="callout-label">Assessor feedback</div><p>' + learner.writtenFeedback + '</p></div>' : '')
         + '</div>';
-      setupUploadZone('writtenUpload', 'writtenFile');
     }
 
     function renderPractical(el) {
@@ -382,6 +420,41 @@ return '<div class="content-card" style="cursor:' + (allPassed?'pointer':'defaul
           + '</div>';
       }
 
+      let caseStudiesFormHtml = '';
+      if (isEditable) {
+        caseStudiesFormHtml = '<div class="content-card" style="margin-bottom:1.25rem"><h2>Case Studies - ' + (learner.casestudyCount||0) + '/2</h2><p style="margin-bottom:1.5rem;color:var(--ink-light)">Complete two case studies describing real patients you treated. Your case studies are automatically saved as you type.</p>';
+        const getWordCount = (text) => (text.match(/\b\w+\b/g) || []).length;
+        for (let i = 1; i <= 2; i++) {
+          const caseText = learner['caseStudy' + i] || '';
+          const wordCount = getWordCount(caseText);
+          const charCount = caseText.length;
+          const isComplete = charCount > 0;
+          const statusColor = charCount === 0 ? 'var(--ink-light)' : '#1A7F4B';
+          const statusText = charCount === 0 ? 'Not started' : '✓ Complete';
+          caseStudiesFormHtml += '<div style="margin-bottom:1.75rem;padding:1rem;background:var(--teal-pale);border-radius:var(--radius);border-left:4px solid var(--teal)">'
+            + '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem">'
+            + '<label for="caseStudy' + i + '" style="font-weight:600;font-size:0.95rem"><strong>Case Study ' + i + '</strong></label>'
+            + '<span style="font-size:0.85rem;color:' + statusColor + ';font-weight:700">' + statusText + ' • ' + wordCount + ' words</span>'
+            + '</div>'
+            + '<textarea id="caseStudy' + i + '" style="width:100%;min-height:200px;padding:0.75rem;border:1px solid #ddd;border-radius:4px;font-family:\'Nunito Sans\',sans-serif;font-size:0.95rem;line-height:1.6;resize:vertical" placeholder="Describe a patient case you treated, including their age group, presenting concern, and application details..." onchange="saveCaseStudy(' + i + ')" oninput="updateCaseStudyCount(' + i + ')">' + esc(caseText) + '</textarea>'
+            + '<div style="font-size:0.8rem;color:var(--ink-light);margin-top:0.4rem">' + charCount + ' characters · <a href="https://fluoride.dentalnurse.training/DNT_FVA_CaseStudy.pdf" target="_blank" style="color:#0084D4;text-decoration:underline">View template</a></div>'
+            + '</div>';
+        }
+        caseStudiesFormHtml += '</div>';
+      } else if (learner.practicalSubmitted) {
+        caseStudiesFormHtml = '<div class="content-card" style="margin-bottom:1.25rem"><h2>Case Studies - ' + (learner.casestudyCount||0) + '/2</h2>';
+        for (let i = 1; i <= 2; i++) {
+          const caseText = learner['caseStudy' + i] || '';
+          const wordCount = (caseText.match(/\b\w+\b/g) || []).length;
+          caseStudiesFormHtml += (caseText
+            ? '<div style="margin-bottom:1rem;padding:0.75rem;background:#fff;border:1px solid #ddd;border-radius:4px;font-size:0.9rem"><strong>Case Study ' + i + ':</strong> <span style="color:var(--ink-light)">' + wordCount + ' words</span><div style="margin-top:0.5rem;line-height:1.6">' + caseText.substring(0, 500) + (caseText.length > 500 ? '...' : '') + '</div></div>'
+            : '<div style="margin-bottom:1rem;padding:0.75rem;background:#f9f9f9;border:1px solid #ddd;border-radius:4px;color:var(--ink-light);font-size:0.9rem">Case Study ' + i + ': Not completed</div>');
+        }
+        caseStudiesFormHtml += '</div>';
+      } else {
+        caseStudiesFormHtml = '<div class="content-card" style="margin-bottom:1.25rem"><h2>Case Studies - ' + (learner.casestudyCount||0) + '/2</h2><p style="margin-bottom:1rem">Complete two case studies using the template.</p><a href="https://fluoride.dentalnurse.training/DNT_FVA_CaseStudy.pdf" target="_blank" class="btn btn-outline btn-sm">📥 Open case study template</a></div>';
+      }
+
       el.innerHTML = '<div class="dash-header"><h1>Practical Portfolio</h1><p>Complete your 10-entry logbook and two case studies.</p></div>'
         + (learner.practicalPassed ? '<div class="submission-status status-submitted" style="background:#E8F7EE;color:#1A7F4B;border-color:rgba(26,127,75,0.2)"><span>✅</span> Practical portfolio passed! Well done.</div>' : learner.practicalAmendmentsRequested ? '<div class="submission-status" style="background:#FEF3C7;color:#92400E;border-color:#FCD34D"><span>✏️</span> Amendments required - please review the feedback and resubmit. You can edit your entries below.</div>' : learner.practicalSubmitted ? '<div class="submission-status status-submitted"><span>📬</span> Practical portfolio submitted - your assessor will review and provide feedback.</div>' : '')
         + previousSubmissionHtml
@@ -389,8 +462,8 @@ return '<div class="content-card" style="cursor:' + (allPassed?'pointer':'defaul
         + '<div class="content-card" style="margin-bottom:1.25rem"><h2>Clinical Logbook - ' + entries.length + '/10 entries</h2><p style="margin-bottom:1rem">Log each supervised fluoride varnish application. Each entry must include the date and supervising clinician name.</p>'
         + (entries.length > 0 ? entriesHtml : '<p style="color:var(--ink-light);font-style:italic">No entries yet. Add your first entry above.</p>')
         + '</div>'
-        + '<div class="content-card" style="margin-bottom:1.25rem"><h2>Case Studies - ' + (learner.casestudyCount||0) + '/2</h2><p style="margin-bottom:1rem">Complete two case studies using the template.</p><a href="https://fluoride.dentalnurse.training/DNT_FVA_CaseStudy.pdf" target="_blank" target="_blank" class="btn btn-outline btn-sm">📥 Open case study template</a></div>'
-        + (!learner.practicalSubmitted || learner.practicalAmendmentsRequested ? '<div class="content-card"><h2>Upload your practical portfolio</h2><p style="margin-bottom:1rem">Upload your completed logbook and both case studies as a single document or zip file.</p><div class="upload-zone" id="practicalUpload" onclick="document.getElementById(\'practicalFile\').click()"><div class="uz-icon">📎</div><h4>Upload logbook and case studies</h4><p>PDF, Word or ZIP</p></div><input type="file" id="practicalFile" accept=".pdf,.doc,.docx,.zip" style="display:none" multiple onchange="uploadSubmission(&quot;practical&quot;, this)"/><div id="practicalFileList" class="upload-file-list"></div><button class="btn btn-primary" id="practicalSubmitBtn" style="margin-top:1rem;display:none" onclick="submitWork(\'practical\')">' + (learner.practicalAmendmentsRequested ? 'Resubmit amendments' : 'Submit practical portfolio') + '</button></div>' + submissionHistoryHtml : submissionHistoryHtml)
+        + caseStudiesFormHtml
+        + (!learner.practicalSubmitted || learner.practicalAmendmentsRequested ? '<div class="content-card"><h2>Submit your practical portfolio</h2><p style="margin-bottom:1rem">Make sure you have completed all 10 logbook entries and 2 case studies above, then click Submit.</p><div style="display:flex;gap:0.75rem;flex-wrap:wrap"><button class="btn btn-outline btn-sm" onclick="savePracticalDrafts()">💾 Save all</button><button class="btn btn-primary" id="practicalSubmitBtn" onclick="submitWork(\'practical\')">' + (learner.practicalAmendmentsRequested ? 'Resubmit amendments' : 'Submit practical portfolio') + '</button></div></div>' + submissionHistoryHtml : submissionHistoryHtml)
         + (learner.practicalFeedback ? '<div class="callout" style="margin-top:1rem"><div class="callout-label">Assessor feedback</div><p>' + learner.practicalFeedback + '</p></div>' : '');
       setupUploadZone('practicalUpload', 'practicalFile');
     }
@@ -459,34 +532,68 @@ return '<div class="content-card" style="cursor:' + (allPassed?'pointer':'defaul
 
     window.submitWork = async (type) => {
       const btn = document.getElementById(type+'SubmitBtn');
-      if (btn) { btn.disabled = true; btn.textContent = 'Uploading...'; }
+      if (btn) { btn.disabled = true; btn.textContent = 'Submitting...'; }
       try {
-        let fileUrl = null;
-        const file = pendingFiles[type];
-       const files = Array.isArray(pendingFiles[type]) ? pendingFiles[type] : (pendingFiles[type] ? [pendingFiles[type]] : []);
-        const urls = [];
-        for (const file of files) {
-          const storageRef = ref(storage, 'submissions/' + uid + '/' + type + '/' + Date.now() + '_' + file.name);
-          await uploadBytes(storageRef, file);
-          const url = await getDownloadURL(storageRef);
-          urls.push(url);
-        }
-        fileUrl = urls.join(', ');
-        const text = type === 'reflection' ? document.getElementById('reflectionText')?.value : null;
         const updateData = {};
         updateData[type+'Submitted'] = true;
         updateData[type+'SubmittedAt'] = serverTimestamp();
-        if (fileUrl) updateData[type+'FileUrl'] = fileUrl;
-        if (text) updateData.reflectionText = text;
+
+        // Collect text fields for written tasks
+        if (type === 'written') {
+          let allTasksFilled = true;
+          const writtenTasks = {};
+          for (let i = 1; i <= 3; i++) {
+            const text = document.getElementById('writtenTask' + i)?.value?.trim() || '';
+            const wordCount = (text.match(/\b\w+\b/g) || []).length;
+            if (wordCount < 400 || wordCount > 600) allTasksFilled = false;
+            writtenTasks['writtenTask' + i] = text;
+            updateData['writtenTask' + i] = text;
+          }
+          if (!allTasksFilled) {
+            showToast('All tasks must be 400-600 words. Please check and try again.', 'error');
+            if (btn) { btn.disabled = false; btn.textContent = 'Submit written tasks'; }
+            return;
+          }
+        }
+
+        // Collect text fields for practical case studies
+        if (type === 'practical') {
+          const caseStudy1 = document.getElementById('caseStudy1')?.value?.trim() || '';
+          const caseStudy2 = document.getElementById('caseStudy2')?.value?.trim() || '';
+          const entries = learner.logbookEntries || [];
+          if (entries.length < 10 || !caseStudy1 || !caseStudy2) {
+            showToast('Please complete all 10 logbook entries and 2 case studies before submitting.', 'error');
+            if (btn) { btn.disabled = false; btn.textContent = 'Submit practical portfolio'; }
+            return;
+          }
+          updateData.caseStudy1 = caseStudy1;
+          updateData.caseStudy2 = caseStudy2;
+          // Count completed case studies
+          const casestudyCount = (caseStudy1 ? 1 : 0) + (caseStudy2 ? 1 : 0);
+          updateData.casestudyCount = casestudyCount;
+        }
 
         // Add to submission history (versioning)
         const submissionHistory = learner[type+'SubmissionHistory'] || [];
         const newHistoryEntry = {
           submittedAt: new Date().toISOString(),
-          fileUrl: fileUrl,
-          text: text,
           isAmendment: learner[type+'AmendmentsRequested'] || false
         };
+
+        // Add text fields to history entry
+        if (type === 'written') {
+          newHistoryEntry.writtenTask1 = updateData.writtenTask1;
+          newHistoryEntry.writtenTask2 = updateData.writtenTask2;
+          newHistoryEntry.writtenTask3 = updateData.writtenTask3;
+        } else if (type === 'practical') {
+          newHistoryEntry.caseStudy1 = updateData.caseStudy1;
+          newHistoryEntry.caseStudy2 = updateData.caseStudy2;
+        } else if (type === 'reflection') {
+          const text = document.getElementById('reflectionText')?.value;
+          newHistoryEntry.text = text;
+          updateData.reflectionText = text;
+        }
+
         submissionHistory.push(newHistoryEntry);
         updateData[type+'SubmissionHistory'] = submissionHistory;
 
@@ -494,23 +601,34 @@ return '<div class="content-card" style="cursor:' + (allPassed?'pointer':'defaul
         if (learner[type+'AmendmentsRequested']) {
           updateData[type+'AmendmentsRequested'] = false;
         }
+
         await updateDoc(doc(db, 'learners', uid), updateData);
         learner[type+'Submitted'] = true;
         learner[type+'SubmissionHistory'] = submissionHistory;
+        if (type === 'written') {
+          learner.writtenTask1 = updateData.writtenTask1;
+          learner.writtenTask2 = updateData.writtenTask2;
+          learner.writtenTask3 = updateData.writtenTask3;
+        } else if (type === 'practical') {
+          learner.caseStudy1 = updateData.caseStudy1;
+          learner.caseStudy2 = updateData.caseStudy2;
+          learner.casestudyCount = updateData.casestudyCount;
+        }
         if (learner[type+'AmendmentsRequested']) learner[type+'AmendmentsRequested'] = false;
+
         if (typeof emailjs !== 'undefined') {
           emailjs.send(EMAILJS_CONFIG.serviceId, EMAILJS_CONFIG.templateId, {
             to_email: 'emily@dentalnurse.training',
             learner_name: learner.name, learner_email: learner.email, learner_gdc: learner.gdc,
-            submission_type: type, file_url: fileUrl || 'Text only', submitted_at: new Date().toLocaleString('en-GB')
+            submission_type: type, file_url: 'Text submission', submitted_at: new Date().toLocaleString('en-GB')
           });
         }
         renderSidebar(); showSection(type);
         showToast('Submitted! Your assessor has been notified. ✅', 'success');
-setTimeout(() => { window.location.href = 'dashboard.html'; }, 2000);
+        setTimeout(() => { window.location.href = 'dashboard.html'; }, 2000);
       } catch(e) {
-        console.error(e); showToast('Upload failed. Please try again.', 'error');
-        if (btn) { btn.disabled = false; btn.textContent = 'Try again'; }
+        console.error(e); showToast('Submission failed. Please try again.', 'error');
+        if (btn) { btn.disabled = false; btn.textContent = type === 'written' ? 'Submit written tasks' : 'Submit practical portfolio'; }
       }
     };
 
@@ -518,6 +636,107 @@ setTimeout(() => { window.location.href = 'dashboard.html'; }, 2000);
       const text = document.getElementById('reflectionText')?.value;
       await updateDoc(doc(db, 'learners', uid), { reflectionDraft: text });
       showToast('Draft saved ✓');
+    };
+
+    window.updateWrittenTaskCount = (taskNum) => {
+      const textArea = document.getElementById('writtenTask' + taskNum);
+      if (!textArea) return;
+      const text = textArea.value || '';
+      const wordCount = (text.match(/\b\w+\b/g) || []).length;
+      const charCount = text.length;
+
+      // Find the status element and update it
+      const labels = textArea.parentElement.querySelectorAll('span');
+      if (labels.length > 0) {
+        const statusSpan = labels[labels.length - 1];
+        const isComplete = wordCount >= 400 && wordCount <= 600;
+        const statusColor = charCount === 0 ? 'var(--ink-light)' : isComplete ? '#1A7F4B' : '#FFA500';
+        const statusText = charCount === 0 ? 'Not started' : isComplete ? '✓ Complete' : (wordCount < 400 ? 'Too short' : 'Too long');
+        statusSpan.style.color = statusColor;
+        statusSpan.textContent = statusText + ' • ' + wordCount + ' words';
+      }
+
+      // Update character count below textarea
+      const charDiv = textArea.nextElementSibling;
+      if (charDiv && charDiv.style && charDiv.style.fontSize === '0.8rem') {
+        charDiv.textContent = charCount + ' characters';
+      }
+    };
+
+    window.updateCaseStudyCount = (caseNum) => {
+      const textArea = document.getElementById('caseStudy' + caseNum);
+      if (!textArea) return;
+      const text = textArea.value || '';
+      const wordCount = (text.match(/\b\w+\b/g) || []).length;
+      const charCount = text.length;
+
+      // Find the status element and update it
+      const container = textArea.parentElement;
+      const statusSpan = container.querySelector('span');
+      if (statusSpan) {
+        const statusColor = charCount === 0 ? 'var(--ink-light)' : '#1A7F4B';
+        const statusText = charCount === 0 ? 'Not started' : '✓ Complete';
+        statusSpan.style.color = statusColor;
+        statusSpan.textContent = statusText + ' • ' + wordCount + ' words';
+      }
+
+      // Update character count below textarea
+      const charDiv = textArea.nextElementSibling;
+      if (charDiv && charDiv.style && charDiv.style.fontSize === '0.8rem') {
+        charDiv.textContent = charCount + ' characters';
+      }
+    };
+
+    window.saveWrittenTask = async (taskNum) => {
+      const text = document.getElementById('writtenTask' + taskNum)?.value || '';
+      await updateDoc(doc(db, 'learners', uid), { ['writtenTask' + taskNum]: text });
+      showToast('Task ' + taskNum + ' saved ✓');
+    };
+
+    window.saveAllWrittenTasks = async () => {
+      try {
+        const updateData = {};
+        let allValid = true;
+        for (let i = 1; i <= 3; i++) {
+          const text = document.getElementById('writtenTask' + i)?.value || '';
+          const wordCount = (text.match(/\b\w+\b/g) || []).length;
+          if (wordCount < 400 || wordCount > 600) {
+            allValid = false;
+            showToast('All tasks must be 400-600 words to submit.', 'error');
+            break;
+          }
+          updateData['writtenTask' + i] = text;
+        }
+        if (allValid) {
+          await updateDoc(doc(db, 'learners', uid), updateData);
+          Object.assign(learner, updateData);
+          showToast('All tasks saved ✓', 'success');
+        }
+      } catch(e) {
+        console.error(e);
+        showToast('Could not save tasks. Please try again.', 'error');
+      }
+    };
+
+    window.saveCaseStudy = async (caseNum) => {
+      const text = document.getElementById('caseStudy' + caseNum)?.value || '';
+      await updateDoc(doc(db, 'learners', uid), { ['caseStudy' + caseNum]: text });
+      showToast('Case study ' + caseNum + ' saved ✓');
+    };
+
+    window.savePracticalDrafts = async () => {
+      try {
+        const updateData = {
+          caseStudy1: document.getElementById('caseStudy1')?.value || '',
+          caseStudy2: document.getElementById('caseStudy2')?.value || ''
+        };
+        await updateDoc(doc(db, 'learners', uid), updateData);
+        Object.assign(learner, updateData);
+        showToast('Case studies saved ✓', 'success');
+      } catch(e) {
+        console.error(e);
+        showToast('Could not save. Please try again.', 'error');
+      }
     };
 
     window.addLogbookEntry = async () => {
