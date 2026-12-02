@@ -170,6 +170,7 @@
     const learnerName  = ((enrolData.firstName || '') + ' ' + (enrolData.lastName || '')).trim() || 'Learner';
     const learnerEmail = enrolData.email || '';
     const learnerGDC   = enrolData.gdc || '';
+    const learnerFirst = (enrolData.firstName || learnerName.split(' ')[0] || 'there').trim();
     const paidAt       = new Date().toLocaleString('en-GB');
 
     // Show learner's email in the badge
@@ -187,7 +188,7 @@
         promises.push(() =>
           emailjs.send(EMAILJS_CONFIG.serviceId, EMAILJS_CONFIG.templateId, {
             to_email:        learnerEmail,
-            to_name:         learnerName,
+            to_name:         learnerFirst,
             subject:         'Your Dental Nurse Training enrolment is confirmed',
             learner_name:    learnerName,
             learner_email:   learnerEmail,
@@ -196,7 +197,7 @@
             file_url:        'N/A',
             submitted_at:    paidAt,
             message:
-              'Congratulations ' + learnerName + '!\n\n' +
+              'Congratulations ' + learnerFirst + '!\n\n' +
               'Your payment has been received and your enrolment on the Dental Nurse Training Fluoride Varnish Application Course is confirmed.\n\n' +
               'WHAT HAPPENS NEXT:\n' +
               'Create your account by choosing a password (you will be taken to this straight after payment). Your assessor will then confirm your payment and activate your course access within 1 working day. You will receive an email when it is ready.\n\n' +

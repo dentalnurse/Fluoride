@@ -146,6 +146,8 @@
     };
 
     // Makes text safe to put inside '...' in an onclick="..." attribute (e.g. names like O'Neill)
+    // First name only, for greetings in emails to learners ("Dear Siobhan")
+    const firstName = (n) => String(n || '').trim().split(/\s+/)[0] || 'there';
     const jsq = (x) => String(x == null ? '' : x).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/\n/g, ' ');
 
     // ── Load learners ──────────────────────────────────────────────────────
@@ -169,7 +171,7 @@
         !l.archived && (l.writtenSubmitted || l.practicalSubmitted || l.reflectionSubmitted)
       ).length;
       document.getElementById('statTotal').textContent       = learners.filter(l => !l.archived).length;
-      document.getElementById('statPending').textContent     = pending.length;
+      document.getElementById('statPending').textContent     = pending.length + learners.filter(l => !l.archived && l.extensionRequest && l.extensionRequest.status === 'pending').length;
       document.getElementById('statActive').textContent      = active.length;
       document.getElementById('statSubmissions').textContent = submissions;
     }
@@ -193,13 +195,55 @@
     }
 
     // ── Pending tab ────────────────────────────────────────────────────────
+    function extensionRequestsHtml() {
+      const reqs = learners.filter(l => !l.archived && l.extensionRequest && l.extensionRequest.status === 'pending');
+      if (!reqs.length) return '';
+      return `<div style="background:#FFF8E7;border:1px solid #FBBF24;border-radius:var(--radius);padding:1rem 1.25rem;margin-bottom:1.5rem">
+        <h4 style="margin:0 0 0.4rem">💳 Extension payments to confirm (${reqs.length})</h4>
+        <p style="font-size:0.85rem;color:var(--ink-mid);margin:0 0 0.75rem">Check each payment in Stripe first. Confirming adds 1 month to the learner's access.</p>
+        ${reqs.map(l => `<div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;padding:0.5rem 0;border-top:1px solid #FDE68A">
+          <div><strong>${hEsc(l.name)}</strong> <span style="color:var(--ink-light);font-size:0.85rem">${hEsc(l.email)} · paid ${dFmt(l.extensionRequest.requestedAt) || 'recently'}</span></div>
+          <div style="display:flex;gap:0.5rem"><button class="btn btn-success btn-sm" onclick="confirmExtension('${l.id}')">✓ Confirm extension</button>
+          <button class="btn btn-outline btn-sm" onclick="dismissExtension('${l.id}')">Not paid - dismiss</button></div></div>`).join('')}
+      </div>`;
+    }
+
+    window.confirmExtension = async (id) => {
+      const l = learners.find(x => x.id === id); if (!l) return;
+      if (!confirm('Have you checked the payment in Stripe? This adds 1 month to ' + l.name + "'s course access.")) return;
+      try {
+        await updateDoc(doc(db, 'learners', id), {
+          extensionMonths: increment(1), extensionUpdatedAt: serverTimestamp(), extensionReason: 'Paid extension confirmed by assessor',
+          extensionRequest: { ...l.extensionRequest, status: 'approved', approvedAt: new Date().toISOString() }
+        });
+        l.extensionMonths = (l.extensionMonths || 0) + 1;
+        l.extensionRequest = { ...l.extensionRequest, status: 'approved' };
+        showToast('Extension confirmed ✅', 'success');
+        const d = daysUntilExpiry(l);
+        const until = l.enrolledAt && l.enrolledAt.toDate ? (() => { const e = new Date(l.enrolledAt.toDate()); e.setMonth(e.getMonth() + COURSE_DURATION_MONTHS + l.extensionMonths); return e.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }); })() : '';
+        promptEmail(l.email, 'Your course extension is confirmed',
+          'Dear ' + firstName(l.name) + ',\n\nYour 1-month course extension has been confirmed' + (until ? ' and your access now runs until ' + until : '') + '.\n\nYou can log in here:\nhttps://fluoride.dentalnurse.training/login.html\n\nIf you have any questions, please reply to this email.\n\nKind regards,\nEmily Bremner\nDental Nurse Training\nemily@dentalnurse.training');
+        renderTab(currentTab); updateStats();
+      } catch (e) { console.error(e); showToast('Could not confirm the extension.', 'error'); }
+    };
+
+    window.dismissExtension = async (id) => {
+      const l = learners.find(x => x.id === id); if (!l) return;
+      if (!confirm('Dismiss this extension request for ' + l.name + '? No time will be added.')) return;
+      try {
+        await updateDoc(doc(db, 'learners', id), { extensionRequest: { ...l.extensionRequest, status: 'dismissed', dismissedAt: new Date().toISOString() } });
+        l.extensionRequest = { ...l.extensionRequest, status: 'dismissed' };
+        showToast('Request dismissed'); renderTab(currentTab); updateStats();
+      } catch (e) { console.error(e); showToast('Could not dismiss the request.', 'error'); }
+    };
+
     function renderPendingTab(el) {
       const pending = learners.filter(l => !l.unlocked && !l.archived);
       if (!pending.length) {
-        el.innerHTML = '<div style="text-align:center;padding:3rem;color:var(--ink-light)">✅ No accounts awaiting approval</div>';
+        el.innerHTML = extensionRequestsHtml() + '<div style="text-align:center;padding:3rem;color:var(--ink-light)">✅ No accounts awaiting approval</div>';
         return;
       }
-      el.innerHTML = `
+      el.innerHTML = extensionRequestsHtml() + `
         <p style="margin-bottom:1rem;color:var(--ink-light);font-size:0.9rem">${pending.length} account${pending.length>1?'s':''} awaiting approval. Once you have confirmed payment, click Approve to unlock access.</p>
         <table class="admin-table">
           <thead><tr>
@@ -465,7 +509,7 @@
         promptEmail(
           l.email,
           'Your Dental Nurse Training Fluoride Varnish Certificate course is now active',
-          'Dear ' + l.name + ',\n\nCongratulations! Your Dental Nurse Training Fluoride Varnish Application Course course is now active.\n\nYou can log in at:\nhttps://fluoride.dentalnurse.training/login.html\n\nUse your email address (' + l.email + ') and the password you were sent separately.\n\nWork through the 5 theory modules in order, pass each quiz, then complete your written tasks, clinical logbook, case studies and final reflection.\n\nCourse duration: 4 months from today.\n\nIf you have any questions, please reply to this email or contact emily@dentalnurse.training.\n\nGood luck!\n\nEmily Bremner\nDental Nurse Training'
+          'Dear ' + firstName(l.name) + ',\n\nCongratulations! Your Dental Nurse Training Fluoride Varnish Application Course is now active.\n\nYou can log in at:\nhttps://fluoride.dentalnurse.training/login.html\n\nUse your email address (' + l.email + ') and the password you were sent separately.\n\nWork through the 5 theory modules in order, pass each quiz, then complete your written tasks, clinical logbook, case studies and final reflection.\n\nCourse duration: 4 months from today.\n\nIf you have any questions, please reply to this email or contact emily@dentalnurse.training.\n\nGood luck!\n\nEmily Bremner\nDental Nurse Training'
         );
       }
       updateStats();
@@ -632,7 +676,7 @@
       promptEmail(
         l.email,
         'Welcome to your Dental Nurse Training Fluoride Varnish Application Certificate',
-        'Dear ' + l.name + ',\n\nWelcome to the Dental Nurse Training Fluoride Varnish Application Course!\n\nYour course is now active. You can log in at any time here:\nhttps://fluoride.dentalnurse.training/login.html\n\nUse your email address (' + l.email + ') and the password you chose when you enrolled.\n\nYour course gives you access to:\n• 5 theory modules with end-of-module quizzes\n• Written tasks, clinical logbook, and case studies\n• A final reflective account\n• Your CPD certificate on completion\n\nYou have 4 months to complete the course. If you have any questions at any point, just reply to this email.\n\nGood luck — we\'re looking forward to supporting you through the course!\n\nKind regards,\nEmily Bremner\nDental Nurse Training\nemily@dentalnurse.training'
+        'Dear ' + firstName(l.name) + ',\n\nWelcome to the Dental Nurse Training Fluoride Varnish Application Course!\n\nYour course is now active. You can log in at any time here:\nhttps://fluoride.dentalnurse.training/login.html\n\nUse your email address (' + l.email + ') and the password you chose when you enrolled.\n\nYour course gives you access to:\n• 5 theory modules with end-of-module quizzes\n• Written tasks, clinical logbook, and case studies\n• A final reflective account\n• Your CPD certificate on completion\n\nYou have 4 months to complete the course. If you have any questions at any point, just reply to this email.\n\nGood luck — we\'re looking forward to supporting you through the course!\n\nKind regards,\nEmily Bremner\nDental Nurse Training\nemily@dentalnurse.training'
       );
     };
 
@@ -648,12 +692,12 @@
       _emailQueue.push({
         to: 'emily@dentalnurse.training',
         subject: 'Reminder: course expiry for ' + l.name,
-        body: 'Hi Emily,\n\nThis is an automated reminder that you have just sent a course expiry notice to:\n\nLearner: ' + l.name + '\nEmail: ' + l.email + '\nCourse expires in: ' + daysStr + '\n\nIf they do not purchase an extension, their access will expire and they will need to re-enrol to continue.\n\nDental Nurse Training',
+        body: 'Hi Emily,\n\nFor your records, you have just sent a course expiry notice to:\n\nLearner: ' + l.name + '\nEmail: ' + l.email + '\nCourse expires in: ' + daysStr + '\n\nIf they do not purchase an extension, their access will expire and they will need to re-enrol to continue.\n\nDental Nurse Training',
       });
       promptEmail(
         l.email,
         'Your Dental Nurse Training course access is expiring soon',
-        'Dear ' + l.name + ',\n\nThis is a reminder that your access to the Dental Nurse Training Fluoride Varnish Application Course will expire in approximately ' + daysStr + '.\n\nIf you would like to continue, you can purchase a 1-month extension for £12 using the link below:\n\n' + extLink + '\n\nIf you have already completed the course or do not wish to continue, no action is needed.\n\nIf you have any questions, please reply to this email.\n\nKind regards,\nEmily Bremner\nDental Nurse Training\nemily@dentalnurse.training'
+        'Dear ' + firstName(l.name) + ',\n\nThis is a reminder that your access to the Dental Nurse Training Fluoride Varnish Application Course will expire in approximately ' + daysStr + '.\n\nIf you would like to continue, you can purchase a 1-month extension for ' + EXTENSION_FEE + ' using the link below:\n\n' + extLink + '\n\nIf you have already completed the course or do not wish to continue, no action is needed.\n\nIf you have any questions, please reply to this email.\n\nKind regards,\nEmily Bremner\nDental Nurse Training\nemily@dentalnurse.training'
       );
     };
 
@@ -974,7 +1018,7 @@
         promptEmail(
           l.email,
           'Feedback available: ' + typeLabels[type] + ' - Dental Nurse Training Fluoride Varnish Certificate',
-          'Hi ' + l.name + ',\n\n' + message + '\n\nIf you have any questions, please reply to this email.\n\nKind regards,\nEmily Bremner\nDental Nurse Training'
+          'Hi ' + firstName(l.name) + ',\n\n' + message + '\n\nIf you have any questions, please reply to this email.\n\nKind regards,\nEmily Bremner\nDental Nurse Training'
         );
       }
     };
@@ -996,13 +1040,13 @@
           promptEmail(
             l.email,
             'Congratulations - You have completed the Dental Nurse Training Fluoride Varnish Application Certificate!',
-            'Congratulations ' + l.name + '!\n\nWhat an achievement! You have successfully passed all three assessments for the Dental Nurse Training Fluoride Varnish Application Course.\n\nYour certificate is now available to view and download from your course dashboard:\nhttps://fluoride.dentalnurse.training/login.html\n\nThis certificate records 10 hours of verifiable CPD against GDC Outcomes C and D. You can use it as evidence of your CPD in your GDC Enhanced CPD record.\n\nAs a final request — it would mean a great deal to us if you could take 2 minutes to share your feedback on the course. Your thoughts help us improve the experience for future learners:\nhttps://forms.gle/SS25kq76yMiAPKiJA\n\nThank you for choosing Dental Nurse Training. It has been a pleasure supporting you through this qualification.\n\nKind regards,\nEmily Bremner\nDental Nurse Training\nemily@dentalnurse.training'
+            'Congratulations ' + firstName(l.name) + '!\n\nWhat an achievement! You have successfully passed all three assessments for the Dental Nurse Training Fluoride Varnish Application Course.\n\nYour certificate is now available to view and download from your course dashboard:\nhttps://fluoride.dentalnurse.training/login.html\n\nThis certificate records 10 hours of verifiable CPD against GDC Outcomes C and D. You can use it as evidence of your CPD in your GDC Enhanced CPD record.\n\nAs a final request — it would mean a great deal to us if you could take 2 minutes to share your feedback on the course. Your thoughts help us improve the experience for future learners:\nhttps://forms.gle/SS25kq76yMiAPKiJA\n\nThank you for choosing Dental Nurse Training. It has been a pleasure supporting you through this qualification.\n\nKind regards,\nEmily Bremner\nDental Nurse Training\nemily@dentalnurse.training'
           );
         } else {
           promptEmail(
             l.email,
             'Assessment passed: ' + typeLabels[type] + ' - Dental Nurse Training Fluoride Varnish Certificate',
-            'Congratulations ' + l.name + '!\n\nGreat news - your ' + typeLabels[type] + ' has been marked as passed!\n\nLog in to your dashboard to see your progress:\nhttps://fluoride.dentalnurse.training/login.html\n\nWell done and keep up the great work!\n\nKind regards,\nEmily Bremner\nDental Nurse Training'
+            'Congratulations ' + firstName(l.name) + '!\n\nGreat news - your ' + typeLabels[type] + ' has been marked as passed!\n\nLog in to your dashboard to see your progress:\nhttps://fluoride.dentalnurse.training/login.html\n\nWell done and keep up the great work!\n\nKind regards,\nEmily Bremner\nDental Nurse Training'
           );
         }
       }
@@ -1052,7 +1096,7 @@
       promptEmail(
         l.email,
         'Supervisor approved - Dental Nurse Training Fluoride Varnish Certificate',
-        'Hi ' + l.name + ',\n\nGreat news! Your supervisor ' + s.name + ' has been approved and is now confirmed for your clinical logbook.\n\nYou can view the status of all your supervisors in your course dashboard:\nhttps://fluoride.dentalnurse.training/login.html\n\nKind regards,\nEmily Bremner\nDental Nurse Training'
+        'Hi ' + firstName(l.name) + ',\n\nGreat news! Your supervisor ' + s.name + ' has been approved and is now confirmed for your clinical logbook.\n\nYou can view the status of all your supervisors in your course dashboard:\nhttps://fluoride.dentalnurse.training/login.html\n\nKind regards,\nEmily Bremner\nDental Nurse Training'
       );
       openLearnerModal(learnerId);
     };

@@ -75,7 +75,7 @@
   <div style="background:linear-gradient(135deg,var(--teal-dark),var(--teal));padding:2.5rem 0 2rem">
     <div class="container">
       <h1 style="color:var(--white);margin-bottom:0.4rem">Purchase Course Extension</h1>
-      <p style="color:rgba(255,255,255,0.75);max-width:500px">Extend your course access by 1 month. Enter your card details below to confirm your extension.</p>
+      <p style="color:rgba(255,255,255,0.75);max-width:500px">Extend your course access by 1 month. Payment is taken securely by Stripe.</p>
     </div>
   </div>
 
@@ -83,37 +83,15 @@
     <div class="pay-layout">
       <div>
         <div class="pay-card">
-          <h2>💳 Card details</h2>
-          <div class="card-icons">
-            <span class="card-icon visa">VISA</span>
-            <span class="card-icon mc">MC</span>
-            <span class="card-icon">AMEX</span>
-          </div>
-          <div class="form-group">
-            <label>Name on card</label>
-            <input type="text" id="cardName" placeholder="As it appears on your card" autocomplete="cc-name"/>
-          </div>
-          <div class="form-group">
-            <label>Card number</label>
-            <input type="text" id="cardNumber" placeholder="1234 5678 9012 3456" maxlength="19" autocomplete="cc-number" inputmode="numeric"/>
-          </div>
-          <div class="field-row">
-            <div class="form-group">
-              <label>Expiry date</label>
-              <input type="text" id="cardExpiry" placeholder="MM / YY" maxlength="7" autocomplete="cc-exp"/>
-            </div>
-            <div class="form-group">
-              <label>Security code (CVV)</label>
-              <input type="text" id="cardCVV" placeholder="123" maxlength="4" autocomplete="cc-csc" inputmode="numeric"/>
-            </div>
-          </div>
+          <h2>💳 Pay for your extension</h2>
+          <p style="font-size:0.9rem;color:var(--ink-mid);margin-bottom:1rem">You will be taken to Stripe's secure checkout to pay. Please use the same email address as your course account.</p>
           <div id="payError" style="display:none;background:var(--warn-light);border:1px solid var(--warn);border-radius:var(--radius);padding:0.75rem 1rem;font-size:0.88rem;color:var(--warn);margin-bottom:1rem"></div>
           <button class="pay-btn" id="payBtn" onclick="processPayment()">
-            Pay <span id="payAmount">£12</span> securely
+            Pay <span id="payAmount"></span> securely with Stripe
           </button>
           <div class="lock-note">
             <span>🔒</span>
-            <span>Payments are encrypted and secure. Your card details are never stored.</span>
+            <span>Payment is handled by Stripe. We never see or store your card details.</span>
           </div>
         </div>
 
@@ -143,13 +121,13 @@
           </div>
           <div class="order-total">
             <span class="label">Total</span>
-            <span class="amount" id="summaryPrice">£12</span>
+            <span class="amount" id="summaryPrice"></span>
           </div>
         </div>
 
         <div style="margin-top:1rem;background:var(--success-light);border-radius:var(--radius);padding:1rem 1.25rem;font-size:0.83rem;color:var(--success);line-height:1.6">
           <strong>What happens next?</strong><br/>
-          Once payment is confirmed, your course access will be extended by 1 month immediately.
+          Your assessor will check the payment and extend your access by 1 month, usually within 1 working day. You will get an email when it is done.
         </div>
       </div>
     </div>
@@ -178,24 +156,8 @@
     document.getElementById('payAmount').textContent = EXTENSION_FEE;
     document.getElementById('summaryPrice').textContent = EXTENSION_FEE;
 
-    if (learnerName) {
-      document.getElementById('cardName').value = learnerName;
-    }
-
-    document.getElementById('cardNumber').addEventListener('input', function() {
-      let v = this.value.replace(/\D/g, '').substring(0, 16);
-      this.value = v.replace(/(.{4})/g, '$1 ').trim();
-    });
-
-    document.getElementById('cardExpiry').addEventListener('input', function() {
-      let v = this.value.replace(/\D/g, '').substring(0, 4);
-      if (v.length >= 3) { this.value = v.substring(0, 2) + ' / ' + v.substring(2); }
-      else { this.value = v; }
-    });
-
-    document.getElementById('cardCVV').addEventListener('input', function() {
-      this.value = this.value.replace(/\D/g, '').substring(0, 4);
-    });
+    // Remember who is paying, so the confirmation page knows (works even when not logged in)
+    try { localStorage.setItem('extensionInfo', JSON.stringify({ name: learnerName, email: learnerEmail, uid: sessionStorage.getItem('expiryUid') || '' })); } catch (e) {}
 
     window.processPayment = function() {
       if (!STRIPE_EXTENSION_URL || STRIPE_EXTENSION_URL.includes('YOUR_PAYMENT_LINK')) {

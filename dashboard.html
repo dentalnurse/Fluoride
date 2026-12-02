@@ -220,6 +220,10 @@
           expiryDate.setMonth(expiryDate.getMonth() + 4 + extensionMonths);
           const now = new Date();
           const daysUntilExpiry = Math.ceil((expiryDate - now) / (1000 * 60 * 60 * 24));
+          if (daysUntilExpiry <= 0 && learner.extensionRequest && learner.extensionRequest.status === 'pending') {
+            document.getElementById('dashMain').innerHTML = '<div class="locked-overlay"><div class="lock-icon">⏳</div><h3>Extension payment received</h3><p>Thank you. Your assessor is checking your payment and will extend your access by 1 month, usually within 1 working day. You will get an email when it is done.</p><p style="margin-top:0.75rem">Questions? Email <a href="mailto:emily@dentalnurse.training">emily@dentalnurse.training</a></p></div>';
+            return;
+          }
           if (daysUntilExpiry <= 0) {
             sessionStorage.setItem('expiryInfo', JSON.stringify({ name: learner.name, email: learner.email }));
             sessionStorage.setItem('expiryUid', uid);
