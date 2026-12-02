@@ -954,7 +954,7 @@ return '<div class="content-card" style="cursor:' + (allPassed?'pointer':'defaul
       const pill = (bg, fg, txt) => '<span style="background:' + bg + ';color:' + fg + ';border-radius:999px;padding:0.15rem 0.65rem;font-size:0.78rem;font-weight:700">' + txt + '</span>';
       const rows = groups.map(g => {
         const st = statuses[g.gdc] || { state: 'none' };
-        const gdcArg = esc(g.gdc).replace(/'/g, '&#39;');
+        const gdcArg = String(g.gdc).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;').replace(/</g, '&lt;');
         let badge, actions = '';
         if (st.state === 'signed') {
           const when = st.data.signedAt && st.data.signedAt.toDate ? st.data.signedAt.toDate().toLocaleDateString('en-GB') : '';

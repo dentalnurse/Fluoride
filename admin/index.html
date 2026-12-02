@@ -145,6 +145,9 @@
       document.getElementById('adminPanel').style.display  = 'none';
     };
 
+    // Makes text safe to put inside '...' in an onclick="..." attribute (e.g. names like O'Neill)
+    const jsq = (x) => String(x == null ? '' : x).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/\n/g, ' ');
+
     // ── Load learners ──────────────────────────────────────────────────────
     async function loadLearners() {
       const snap = await getDocs(collection(db, 'learners'));
@@ -209,8 +212,8 @@
               <td style="font-size:0.82rem;color:var(--ink-light)">${l.enrolledAt?.toDate ? l.enrolledAt.toDate().toLocaleDateString('en-GB') : '-'}</td>
               <td>
                 <div class="admin-actions">
-                  <button class="btn btn-success btn-sm" onclick="approveLearner('${l.id}','${l.name}')">✓ Approve</button>
-                  <button class="btn btn-outline btn-sm" style="color:var(--warn)" onclick="rejectLearner('${l.id}','${l.name}')">✕ Reject</button>
+                  <button class="btn btn-success btn-sm" onclick="approveLearner('${l.id}','${jsq(l.name)}')">✓ Approve</button>
+                  <button class="btn btn-outline btn-sm" style="color:var(--warn)" onclick="rejectLearner('${l.id}','${jsq(l.name)}')">✕ Reject</button>
                   <button class="btn btn-outline btn-sm" onclick="openLearnerModal('${l.id}')">View</button>
                 </div>
               </td>
@@ -261,8 +264,8 @@
           <td>
             <div class="admin-actions">
               <button class="btn btn-outline btn-sm" onclick="openLearnerModal('${l.id}')">Manage</button>
-              ${!l.unlocked ? `<button class="btn btn-success btn-sm" onclick="approveLearner('${l.id}','${l.name}')">Approve</button>` : ''}
-              ${!l.unlocked ? `<button class="btn btn-outline btn-sm" style="color:var(--warn)" onclick="rejectLearner('${l.id}','${l.name}')">Reject</button>` : ''}
+              ${!l.unlocked ? `<button class="btn btn-success btn-sm" onclick="approveLearner('${l.id}','${jsq(l.name)}')">Approve</button>` : ''}
+              ${!l.unlocked ? `<button class="btn btn-outline btn-sm" style="color:var(--warn)" onclick="rejectLearner('${l.id}','${jsq(l.name)}')">Reject</button>` : ''}
               ${days !== null && days <= 14 ? `<button class="btn btn-sm" style="background:#FFF3CD;color:#92400E;border:1px solid #F59E0B" onclick="sendExpiryReminder('${l.id}')">⏰ Remind</button>` : ''}
             </div>
           </td>
@@ -308,8 +311,8 @@
                 <td style="font-size:0.82rem;color:var(--ink-light)">${l.archivedAt?.toDate ? l.archivedAt.toDate().toLocaleDateString('en-GB') : '-'}</td>
                 <td>
                   <div class="admin-actions">
-                    <button class="btn btn-outline btn-sm" onclick="unarchiveLearner('${l.id}','${l.name}')">↩ Unarchive</button>
-                    <button class="btn btn-sm" style="background:#FEE2E2;color:#991B1B;border:1px solid #FECACA" onclick="deleteLearnerPermanently('${l.id}','${l.name}')">🗑 Delete</button>
+                    <button class="btn btn-outline btn-sm" onclick="unarchiveLearner('${l.id}','${jsq(l.name)}')">↩ Unarchive</button>
+                    <button class="btn btn-sm" style="background:#FEE2E2;color:#991B1B;border:1px solid #FECACA" onclick="deleteLearnerPermanently('${l.id}','${jsq(l.name)}')">🗑 Delete</button>
                   </div>
                 </td>
               </tr>`;
@@ -374,8 +377,8 @@
                 ${type === 'practical' && Array.isArray(l.logbookSignoffs) && l.logbookSignoffs.length ? `<div style="margin-top:0.3rem;color:#1A7F4B">✓ Logbook signed off by ${l.logbookSignoffs.map(s => s.supervisorName).join(', ')}</div>` : ''}</td>
               <td>
                 <div class="admin-actions">
-                  <button class="btn btn-primary btn-sm" onclick="openFeedbackModal('${l.id}','${type}','${l.name}')">${feedback ? 'Edit feedback' : 'Add feedback'}</button>
-                  ${!passed ? `<button class="btn btn-success btn-sm" onclick="markPassed('${l.id}','${type}','${l.name}')">✓ Mark passed</button>` : ''}
+                  <button class="btn btn-primary btn-sm" onclick="openFeedbackModal('${l.id}','${type}','${jsq(l.name)}')">${feedback ? 'Edit feedback' : 'Add feedback'}</button>
+                  ${!passed ? `<button class="btn btn-success btn-sm" onclick="markPassed('${l.id}','${type}','${jsq(l.name)}')">✓ Mark passed</button>` : ''}
                 </div>
               </td>
             </tr>`).join('') : '<tr><td colspan="6" style="text-align:center;padding:2rem;color:var(--ink-light)">No submissions in this category.</td></tr>'}
@@ -574,14 +577,14 @@
           <textarea id="adminNotes" style="min-height:80px">${l.notes||''}</textarea>
         </div>
         <div class="modal-footer">
-          ${!l.unlocked ? `<button class="btn btn-success" onclick="approveLearner('${l.id}','${l.name}');closeModal()">✓ Approve learner</button>` : ''}
-          ${!l.unlocked ? `<button class="btn btn-outline" style="color:var(--warn)" onclick="rejectLearner('${l.id}','${l.name}')">✕ Reject application</button>` : ''}
+          ${!l.unlocked ? `<button class="btn btn-success" onclick="approveLearner('${l.id}','${jsq(l.name)}');closeModal()">✓ Approve learner</button>` : ''}
+          ${!l.unlocked ? `<button class="btn btn-outline" style="color:var(--warn)" onclick="rejectLearner('${l.id}','${jsq(l.name)}')">✕ Reject application</button>` : ''}
           <button class="btn btn-outline" onclick="sendWelcomeEmail('${l.id}')">📧 Send welcome email</button>
           ${(() => { const d = daysUntilExpiry(l); return d !== null && d <= 14 ? `<button class="btn btn-outline" style="color:#92400E;border-color:#F59E0B" onclick="sendExpiryReminder('${l.id}')">⏰ Send expiry reminder</button>` : `<button class="btn btn-outline" onclick="sendExpiryReminder('${l.id}')">⏰ Send expiry reminder</button>`; })()}
-          <button class="btn btn-outline" onclick="grantFreeExtension('${l.id}','${l.name}','${l.email}')">🎁 Grant free extension</button>
+          <button class="btn btn-outline" onclick="grantFreeExtension('${l.id}','${jsq(l.name)}','${jsq(l.email)}')">🎁 Grant free extension</button>
           <button class="btn btn-outline" onclick="saveNotes('${l.id}')">Save notes</button>
           <a href="/portfolio-export.html?uid=${l.id}" target="_blank" class="btn btn-outline">📄 Download Portfolio</a>
-          ${!l.archived ? `<button class="btn btn-outline" style="color:var(--ink-mid)" onclick="archiveLearner('${l.id}','${l.name}')">🗄 Archive</button>` : `<button class="btn btn-outline" onclick="unarchiveLearner('${l.id}','${l.name}')">↩ Unarchive</button>`}
+          ${!l.archived ? `<button class="btn btn-outline" style="color:var(--ink-mid)" onclick="archiveLearner('${l.id}','${jsq(l.name)}')">🗄 Archive</button>` : `<button class="btn btn-outline" onclick="unarchiveLearner('${l.id}','${jsq(l.name)}')">↩ Unarchive</button>`}
           <button class="btn btn-primary" onclick="closeModal()">Close</button>
         </div>`;
       document.getElementById('learnerModal').classList.remove('hidden');
@@ -907,7 +910,7 @@
         ${versions}
         <div class="modal-footer">
           <button class="btn btn-outline" onclick="closeModal()">Close</button>
-          <button class="btn btn-primary" onclick="openFeedbackModal('${id}','${type}','${hEsc(l.name).replace(/'/g, '&#39;')}')">${needsReview(l, type) ? 'Mark this version' : 'Edit feedback'}</button>
+          <button class="btn btn-primary" onclick="openFeedbackModal('${id}','${type}','${jsq(l.name)}')">${needsReview(l, type) ? 'Mark this version' : 'Edit feedback'}</button>
         </div>`;
       const m = document.getElementById('learnerModalContent'); m.style.maxWidth = '960px'; m.style.width = '95%';
       document.getElementById('learnerModal').classList.remove('hidden');
