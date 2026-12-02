@@ -1,0 +1,38 @@
+name: Course expiry reminders
+
+on:
+  schedule:
+    # Every day at 08:17 UTC (08:17 in winter, 09:17 in summer UK time)
+    - cron: '17 8 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Only list who would be emailed (send nothing)'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: expiry-reminders
+  cancel-in-progress: false
+
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install Firebase Admin
+        working-directory: _automation
+        run: npm install --no-save --no-audit --no-fund firebase-admin@12.7.0
+      - name: Send reminders
+        working-directory: _automation
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          EMAILJS_PRIVATE_KEY: ${{ secrets.EMAILJS_PRIVATE_KEY }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || 'false' }}
+        run: node expiry-reminders.mjs

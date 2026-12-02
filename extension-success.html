@@ -29,8 +29,8 @@
   <div class="success-wrap">
     <div class="success-card">
       <div class="tick-circle">✅</div>
-      <h1 style="font-size:1.7rem;margin-bottom:0.5rem">Extension Confirmed!</h1>
-      <p style="margin-bottom:1rem">Your 1-month extension has been confirmed! Your course access has been extended.</p>
+      <h1 style="font-size:1.7rem;margin-bottom:0.5rem">Payment received - thank you!</h1>
+      <p style="margin-bottom:1rem">Your assessor will check your payment and extend your course access by 1 month, usually within 1 working day. You will get an email as soon as it is done.</p>
 
       <div style="display:inline-flex;align-items:center;gap:0.5rem;background:var(--success-light);color:var(--success);border-radius:100px;padding:0.4rem 1rem;font-size:0.83rem;font-weight:700;margin-bottom:1.25rem">
         <span>✉️</span>
@@ -38,8 +38,7 @@
       </div>
 
       <hr class="divider"/>
-      <p style="color:var(--ink-light);font-size:0.9rem;margin-bottom:0.75rem">Redirecting you to your course dashboard in 3 seconds...</p>
-      <a href="dashboard.html" class="btn btn-primary btn-lg" style="width:100%;justify-content:center">Go to my course now</a>
+      <a href="index.html" class="btn btn-outline btn-lg" style="width:100%;justify-content:center">Back to the home page</a>
     </div>
   </div>
 
@@ -48,30 +47,28 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
     import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
-    import { getFirestore, doc, getDoc, updateDoc, increment, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+    import { getFirestore, doc, updateDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
     const app  = initializeApp(FIREBASE_CONFIG);
     const auth = getAuth(app);
     const db   = getFirestore(app);
 
-    const expiryInfo = JSON.parse(sessionStorage.getItem('expiryInfo') || '{}');
-    const expiryUid  = sessionStorage.getItem('expiryUid');
-    const learnerName  = expiryInfo.name  || '';
-    const learnerEmail = expiryInfo.email || '';
+    let stored = {};
+    try { stored = JSON.parse(localStorage.getItem('extensionInfo') || sessionStorage.getItem('expiryInfo') || '{}'); } catch (e) {}
+    const expiryUid  = stored.uid || sessionStorage.getItem('expiryUid') || '';
+    const learnerName  = stored.name  || '';
+    const learnerEmail = stored.email || '';
 
     if (learnerEmail) {
       document.getElementById('emailDisplay').textContent = learnerEmail;
     }
 
-    async function doExtension(uid) {
+    // Payment cannot be verified from the browser, so this only records the request.
+    // The assessor checks Stripe and confirms the extension in admin.
+    async function recordRequest(uid) {
       try {
-        await updateDoc(doc(db, 'learners', uid), {
-          extensionMonths: increment(1),
-          extensionUpdatedAt: serverTimestamp()
-        });
-      } catch(e) {
-        console.error('Extension update error:', e);
-      }
+        await updateDoc(doc(db, 'learners', uid), { extensionRequest: { status: 'pending', requestedAt: serverTimestamp() } });
+      } catch (e) { console.error('Could not record extension request:', e); }
     }
 
     async function sendExtensionEmails(name, email) {
@@ -80,37 +77,38 @@
       const now = new Date().toLocaleString('en-GB');
       const promises = [];
       if (email) {
-        promises.push(emailjs.send(EMAILJS_CONFIG.serviceId, EMAILJS_CONFIG.templateId, {
-          to_email: email, to_name: name,
+        promises.push(() => emailjs.send(EMAILJS_CONFIG.serviceId, EMAILJS_CONFIG.templateId, {
+          to_email: email, to_name: String(name || '').trim().split(/\s+/)[0],
           learner_name: name, learner_email: email, learner_gdc: '',
-          submission_type: 'Extension Confirmed',
+          subject: 'We have received your extension payment', submission_type: 'Extension payment received',
           file_url: 'N/A', submitted_at: now,
-          message: 'Hi ' + name + ',\n\nYour 1-month course extension has been confirmed. Your access to the Dental Nurse Training Fluoride Varnish Application Certificate has been extended by 1 month.\n\nLog in to continue your course: https://fluoride.dentalnurse.training/login.html\n\nIf you have any questions, please contact emily@dentalnurse.training\n\nThe Dental Nurse Training Team'
+          message: 'Hi ' + (String(name || '').trim().split(/\s+/)[0] || 'there') + ',\n\nThank you, we have received your payment for a 1-month course extension. Your assessor will check it and extend your access, usually within 1 working day. You will get another email as soon as it is done.\n\nIf you have any questions, please email emily@dentalnurse.training.\n\nKind regards,\nEmily Bremner\nDental Nurse Training'
         }));
       }
-      promises.push(emailjs.send(EMAILJS_CONFIG.serviceId, EMAILJS_CONFIG.templateId, {
+      promises.push(() => emailjs.send(EMAILJS_CONFIG.serviceId, EMAILJS_CONFIG.templateId, {
         to_email: 'emily@dentalnurse.training', to_name: 'Emily',
         learner_name: name, learner_email: email, learner_gdc: '',
+        subject: 'Extension payment to confirm - ' + (name || email),
         submission_type: 'Extension Payment Received',
-        file_url: 'N/A', submitted_at: now,
-        message: 'Course extension payment received.\n\nLearner: ' + name + '\nEmail: ' + email + '\nPaid at: ' + now
+        file_url: 'https://fluoride.dentalnurse.training/admin/index.html', submitted_at: now,
+        message: 'A learner has paid for a course extension.\n\nLearner: ' + name + '\nEmail: ' + email + '\nPaid at: ' + now + '\n\nPlease check the payment in Stripe, then click Confirm extension in the admin panel (Awaiting Approval tab).'
       }));
-      try { await Promise.all(promises); } catch(e) { console.warn('Email send error:', e); }
+      for (const send of promises) {
+        try { await send(); } catch (e) { console.warn('Email send error:', e); }
+        await new Promise(r => setTimeout(r, 1300));
+      }
     }
 
-    // Try to get uid from sessionStorage or current auth user
+    if (learnerEmail) document.getElementById('emailDisplay').textContent = learnerEmail;
     onAuthStateChanged(auth, async (user) => {
+      if (sessionStorage.getItem('extensionRecorded')) return; // don't repeat on refresh
       const uid = expiryUid || (user ? user.uid : null);
-      if (uid) {
-        await doExtension(uid);
-      }
-      // Send emails
-      await sendExtensionEmails(learnerName, learnerEmail);
-      // Clear session data
+      if (uid) await recordRequest(uid);
+      await sendExtensionEmails(learnerName || (user && user.email) || '', learnerEmail || (user && user.email) || '');
+      sessionStorage.setItem('extensionRecorded', '1');
+      try { localStorage.removeItem('extensionInfo'); } catch (e) {}
       sessionStorage.removeItem('expiryInfo');
       sessionStorage.removeItem('expiryUid');
-      // Redirect after 3 seconds
-      setTimeout(() => { window.location.href = 'dashboard.html'; }, 3000);
     });
   </script>
   <footer style="background:var(--teal-dark);padding:1.25rem 0;margin-top:2rem">
