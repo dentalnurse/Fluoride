@@ -36,7 +36,7 @@
 
   <div class="policy-wrap">
     <h1>Privacy Policy</h1>
-    <p class="updated">Last updated: June 2026</p>
+    <p class="updated">Last updated: December 2026</p>
 
     <div class="highlight-box">
       <p style="margin:0;font-size:0.9rem">This policy explains what personal data we collect when you use the Dental Nurse Training Fluoride Varnish Application Course platform, how we use it, and your rights under UK GDPR.</p>
@@ -91,14 +91,18 @@
     <p><strong>Legal basis:</strong> Explicit consent (UK GDPR Article 9(2)(a)). You can withdraw consent at any time by emailing us, though this may mean we cannot process your application.</p>
     <p><strong>Retention:</strong> Extenuating circumstances applications are retained for 2 years from the date of submission and then securely deleted.</p>
 
+    <h3>Patient information in your logbook</h3>
+    <p>Your clinical logbook must not contain patients' names. Record patients by initials or a practice code only, with their age group. This keeps the information you share with us and your supervisor to the minimum needed to assess your practice.</p>
+
     <h2>5. Who we share your data with</h2>
     <p>We do not sell or share your personal data with third parties for marketing purposes. Data is shared only with:</p>
     <ul>
       <li><strong>Google Firebase</strong> — for data storage and authentication</li>
       <li><strong>Stripe</strong> — for payment processing</li>
       <li><strong>EmailJS</strong> — for sending email notifications (confirmation emails to learners and admin notifications to us). EmailJS receives your name, email address, and GDC number for this purpose. See <a href="https://www.emailjs.com/legal/privacy-policy/" target="_blank">emailjs.com/legal/privacy-policy</a>.</li>
-      <li><strong>Google Analytics</strong> — we use Google Analytics 4 to understand how visitors use this site (pages visited, time on site). This data is anonymised and aggregated. See <a href="https://policies.google.com/privacy" target="_blank">policies.google.com/privacy</a>.</li>
-      <li><strong>Your clinical supervisor</strong> — your name is included in the supervisor agreement link we send to them</li>
+      <li><strong>Google Analytics</strong> — only if you accept analytics cookies, to understand how visitors use this site (pages visited, time on site). See <a href="https://policies.google.com/privacy" target="_blank">policies.google.com/privacy</a>.</li>
+      <li><strong>GitHub</strong> — runs our automated daily check that sends course expiry reminder emails. It reads your name, email address and course dates for this purpose and does not keep them.</li>
+      <li><strong>Your clinical supervisor</strong> — your name is included in the supervisor agreement we send to them. When you request logbook sign-off, the supervisor also sees the logbook entries they supervised.</li>
     </ul>
 
     <h2>6. How long we keep your data</h2>
@@ -117,18 +121,14 @@
     </ul>
     <p>To exercise any of these rights, email <a href="mailto:emily@dentalnurse.training">emily@dentalnurse.training</a>. We will respond within 30 days.</p>
 
-<<<<<<< HEAD
-    <h2>8. Cookies</h2>
-    <p>This platform uses only essential functional cookies — specifically Firebase Authentication session tokens which keep you logged in. We do not use advertising or tracking cookies.</p>
-=======
     <h2>8. Cookies and analytics</h2>
     <p>This platform uses the following cookies:</p>
     <ul>
-      <li><strong>Essential cookies:</strong> Firebase Authentication session tokens, which keep you logged in and save your course progress. These are necessary for the platform to function.</li>
-      <li><strong>Analytics cookies:</strong> Google Analytics 4 (GA4) sets cookies to help us understand how visitors use the site (pages visited, time on site, device type). No personally identifiable information is sent to Google Analytics. You can opt out of Google Analytics tracking using the <a href="https://tools.google.com/dlpage/gaoptout" target="_blank">Google Analytics Opt-out Browser Add-on</a>.</li>
+      <li><strong>Essential cookies:</strong> Firebase Authentication session data, which keeps you logged in and saves your course progress. These are necessary for the platform to work, so we do not ask for consent for them.</li>
+      <li><strong>Analytics cookies (optional):</strong> Google Analytics 4 sets cookies to help us understand how visitors use the site (pages visited, time on site, device type). We only load Google Analytics if you click <strong>Accept analytics</strong> on the cookie banner. If you click <strong>Reject analytics</strong>, or do not choose, no analytics cookies are set.</li>
     </ul>
+    <p>You can change your choice at any time: <button type="button" onclick="window.dntCookieSettings && window.dntCookieSettings()" style="background:var(--teal);color:#fff;border:none;border-radius:6px;padding:0.35rem 0.9rem;font-size:0.85rem;font-weight:600;cursor:pointer;font-family:inherit">Change cookie settings</button></p>
     <p>We do not use advertising or retargeting cookies.</p>
->>>>>>> 464ce81 (Fix GDPR gaps: privacy policy, cookie banner, EC form wording)
 
     <h2>9. Security</h2>
     <p>All data is transmitted over HTTPS (encrypted). Access to learner data is restricted to authorised Dental Nurse Training staff only. Firebase security rules ensure learners can only access their own records.</p>
@@ -147,5 +147,6 @@
       </p>
     </div>
   </footer>
+  <script src="js/cookies.js"></script>
 </body>
 </html>
