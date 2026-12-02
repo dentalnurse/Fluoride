@@ -29,7 +29,7 @@
     </div>
   </div>
   <div class="container" style="padding:3rem 0">
-    <div style="display:grid;grid-template-columns:1fr 380px;gap:3rem;align-items:start">
+    <div class="enrol-grid" style="display:grid;grid-template-columns:1fr 380px;gap:3rem;align-items:start">
       <div>
         <div id="formWrap">
           <h2 style="margin-bottom:1.5rem">Your details</h2>
@@ -104,6 +104,18 @@
 
           <div style="background:var(--teal-pale);border-radius:var(--radius);padding:1rem 1.25rem;margin-bottom:1.5rem;font-size:0.88rem;color:var(--ink-mid);line-height:1.6">
             By submitting this form you confirm you hold current GDC registration as a dental nurse and meet the course entry requirements. You will be taken to a secure payment screen to complete your enrolment.
+          </div>
+          <div class="form-group" style="margin-top:1rem">
+            <label style="display:flex;align-items:flex-start;gap:0.6rem;font-size:0.88rem;cursor:pointer;font-weight:400">
+              <input type="checkbox" id="agreeTerms" style="width:16px;height:16px;flex-shrink:0;margin-top:0.2rem"/>
+              <span>I have read and agree to the <a href="terms.html" target="_blank">Terms &amp; Conditions</a> and <a href="privacy-policy.html" target="_blank">Privacy Policy</a>. *</span>
+            </label>
+          </div>
+          <div class="form-group">
+            <label style="display:flex;align-items:flex-start;gap:0.6rem;font-size:0.88rem;cursor:pointer;font-weight:400">
+              <input type="checkbox" id="agreeImmediate" style="width:16px;height:16px;flex-shrink:0;margin-top:0.2rem"/>
+              <span>I would like access to the course as soon as my account is approved, and I understand that I lose my 14-day right to cancel once I start accessing the course content. *</span>
+            </label>
           </div>
           <div id="enrolError" class="form-error" style="display:none;margin-bottom:1rem"></div>
           <button class="btn btn-primary btn-lg" onclick="submitEnrolment()">Continue to payment →</button>
@@ -180,6 +192,12 @@
         errEl.style.display = 'block';
         return;
       }
+      if (!document.getElementById('agreeTerms').checked || !document.getElementById('agreeImmediate').checked) {
+        errEl.textContent = 'Please tick both boxes to agree to the Terms & Conditions and to confirm you understand the cancellation right.';
+        errEl.style.display = 'block';
+        return;
+      }
+      const termsAcceptedAt = new Date().toISOString();
       if (wantInvoice && (!invoiceName || !invoiceEmail)) {
         errEl.textContent = 'Please complete the invoice details, or untick "I would like a copy of the invoice" if you don\'t need one.';
         errEl.style.display = 'block';
@@ -189,7 +207,7 @@
       // Store details in localStorage for the payment page
       localStorage.setItem('enrolData', JSON.stringify({
         firstName, lastName, email, gdc, phone, workplace, experience, supervisor, indemnity, notes,
-        wantInvoice, invoiceName, invoiceEmail, invoiceAddress
+        wantInvoice, invoiceName, invoiceEmail, invoiceAddress, termsAcceptedAt
       }));
 
       // Record the lead immediately so it's visible in admin even if the
@@ -203,6 +221,7 @@
           setDoc(doc(db, 'pendingEnrolments', email.toLowerCase()), {
             firstName, lastName, email, gdc, phone, workplace, experience, supervisor, indemnity, notes,
             wantInvoice, invoiceName, invoiceEmail, invoiceAddress,
+            termsAcceptedAt, cancellationWaiverAccepted: true,
             submittedAt: serverTimestamp()
           }),
           new Promise((_, reject) => setTimeout(() => reject(new Error('timed out')), 4000))

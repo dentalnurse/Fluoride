@@ -180,6 +180,7 @@
                 invoiceName:    pending.invoiceName    || '',
                 invoiceEmail:   pending.invoiceEmail   || '',
                 invoiceAddress: pending.invoiceAddress || '',
+                termsAcceptedAt: pending.termsAcceptedAt || '',
               };
             }
           } catch(e1) { /* best-effort recovery */ }
@@ -203,6 +204,8 @@
           invoiceName:     enrolData.invoiceName    || '',
           invoiceEmail:    enrolData.invoiceEmail   || '',
           invoiceAddress:  enrolData.invoiceAddress || '',
+          termsAcceptedAt: enrolData.termsAcceptedAt || '',
+          cancellationWaiverAccepted: !!enrolData.termsAcceptedAt,
           unlocked:    false,
           enrolledAt:  serverTimestamp(),
           moduleProgress: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },

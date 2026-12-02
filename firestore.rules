@@ -17,7 +17,7 @@ service cloud.firestore {
               'writtenPassed', 'practicalPassed', 'reflectionPassed',
               'writtenFeedback', 'practicalFeedback', 'reflectionFeedback',
               'extensionMonths', 'extensionReason', 'extensionUpdatedAt',
-              'approvedSupervisorGdcs', 'certNumber', 'expiryReminders'];
+              'approvedSupervisorGdcs', 'certNumber', 'expiryReminders', 'completedAt'];
     }
     // Learners may clear an "amendments requested" flag when they resubmit, never set it
     function amendFlagsOnlyCleared() {
@@ -47,7 +47,7 @@ service cloud.firestore {
             'writtenPassed', 'practicalPassed', 'reflectionPassed',
             'writtenFeedback', 'practicalFeedback', 'reflectionFeedback',
             'extensionMonths', 'extensionReason', 'extensionUpdatedAt',
-            'approvedSupervisorGdcs', 'certNumber', 'expiryReminders']) &&
+            'approvedSupervisorGdcs', 'certNumber', 'expiryReminders', 'completedAt']) &&
          (!('unlocked' in request.resource.data) || request.resource.data.unlocked == false) &&
          (!('enrolledAt' in request.resource.data) || request.resource.data.enrolledAt == request.time));
 

@@ -1,0 +1,55 @@
+name: Weekly database backup
+
+on:
+  schedule:
+    # Every Sunday at 02:43 UTC
+    - cron: '43 2 * * 0'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: database-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Firebase Admin
+        working-directory: _automation
+        run: npm install --no-save --no-audit --no-fund firebase-admin@12.7.0
+      - name: Check the backup passphrase is set
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          if [ -z "$BACKUP_PASSPHRASE" ]; then
+            echo "::error::Add a BACKUP_PASSPHRASE secret in GitHub (Settings > Secrets and variables > Actions). Backups are never stored unencrypted."
+            exit 1
+          fi
+      - name: Copy the database
+        working-directory: _automation
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: node backup.mjs "$RUNNER_TEMP/backup"
+      - name: Encrypt the backup
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          cd "$RUNNER_TEMP"
+          tar -czf backup.tar.gz backup
+          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -in backup.tar.gz -out "fluoride-backup-$(date -u +%Y-%m-%d).tar.gz.enc" -pass env:BACKUP_PASSPHRASE
+          rm -rf backup backup.tar.gz
+          ls -la
+      - name: Keep the encrypted backup for 90 days
+        uses: actions/upload-artifact@v4
+        with:
+          name: fluoride-backup-${{ github.run_id }}
+          path: ${{ runner.temp }}/fluoride-backup-*.tar.gz.enc
+          retention-days: 90
+          if-no-files-found: error

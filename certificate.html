@@ -179,6 +179,17 @@
     <button class="print-btn" onclick="printCert()">🖨️ Print / Save as PDF</button>
   </div>
 
+  <style>
+    body.cert-hidden .cert-page, body.cert-hidden .print-btn { display: none !important; }
+  </style>
+  <div id="certLocked" style="display:none;max-width:560px;margin:3rem auto;padding:2rem;background:#fff;border-radius:12px;text-align:center;font-family:'Nunito Sans',Arial,sans-serif">
+    <div style="font-size:2.5rem;margin-bottom:0.75rem">🔒</div>
+    <h2 style="margin-bottom:0.5rem">Your certificate is not available yet</h2>
+    <p style="color:#555;margin-bottom:1.25rem">Your certificate unlocks once your assessor has passed your written tasks, practical portfolio and final reflection.</p>
+    <a href="dashboard.html" style="display:inline-block;background:#00747A;color:#fff;padding:0.6rem 1.4rem;border-radius:8px;text-decoration:none;font-weight:700">Back to my course</a>
+  </div>
+  <script>document.body.classList.add('cert-hidden');</script>
+
   <!-- ══ PAGE 1: FRONT ══════════════════════════════════ -->
   <div class="cert-page" id="certFront">
 
@@ -212,8 +223,8 @@
       </div>
       <div class="cpd-summary-col">
         <div class="cpd-summary-label">GDC Development Outcomes</div>
-        <div class="cpd-summary-value">C &amp; D</div>
-        <div class="cpd-summary-sub">Patient Safety &amp; Quality of Care · Knowledge &amp; Skills</div>
+        <div class="cpd-summary-value">A, C &amp; D</div>
+        <div class="cpd-summary-sub">Communication &amp; consent · Knowledge &amp; skill · Patient confidence</div>
       </div>
     </div>
 
@@ -234,6 +245,7 @@
     </div>
 
     <div class="cert-footer">
+      Certificate number: <span id="certRef">—</span><br/>
       Dental Nurse Training · 21 Angel Hill, Tiverton, Devon EX16 6PE · emily@dentalnurse.training
     </div>
 
@@ -270,12 +282,20 @@
           <td>On completion, learners are able to: (1) explain the science of fluoride and mechanisms of caries prevention; (2) conduct appropriate patient assessment and obtain valid consent; (3) safely apply fluoride varnish following current clinical evidence; (4) demonstrate compliance with GDC professional and legal requirements; (5) manage patient concerns and reluctance regarding fluoride treatment.</td>
         </tr>
         <tr>
+          <td>GDC Outcome A</td>
+          <td><strong>Effective communication with patients, the dental team and others, including when obtaining consent, dealing with complaints and raising concerns:</strong> valid consent (including Gillick competence and capacity), communicating with different patient groups, and managing patient reluctance to fluoride.</td>
+        </tr>
+        <tr>
           <td>GDC Outcome C</td>
-          <td><strong>Patient safety and quality of care:</strong> safe clinical application, risk assessment, consent and record-keeping.</td>
+          <td><strong>Maintenance and development of knowledge and skill within your field of practice:</strong> fluoride science, patient assessment and supervised clinical application of fluoride varnish.</td>
         </tr>
         <tr>
           <td>GDC Outcome D</td>
-          <td><strong>Maintenance and development of knowledge and skills:</strong> evidence-based theory, professional responsibilities, reflective practice.</td>
+          <td><strong>Maintenance of skills, behaviours and attitudes which maintain patient confidence in you and the dental profession and put patients' interests first:</strong> scope of practice, prescription, record keeping, infection control and professional responsibilities.</td>
+        </tr>
+        <tr>
+          <td>Certificate number</td>
+          <td id="certRefBack">—</td>
         </tr>
         <tr>
           <td>Date of Completion</td>
@@ -317,12 +337,23 @@
       try {
         const snap    = await getDoc(doc(db, 'learners', user.uid));
         const learner = snap.exists() ? snap.data() : null;
+        const passedAll = learner && learner.writtenPassed && learner.practicalPassed && learner.reflectionPassed;
+        if (!passedAll) {
+          document.getElementById('certLocked').style.display = 'block';
+          return;
+        }
+        document.body.classList.remove('cert-hidden');
         if (learner) {
           const name = learner.name || user.email;
           const gdc  = learner.gdc  || '—';
-          const completedAt = learner.reflectionSubmittedAt?.toDate
-            ? learner.reflectionSubmittedAt.toDate()
+          // Completion date: set by the assessor's final pass (older records: the reflection submission date)
+          const completedAt = learner.completedAt?.toDate ? learner.completedAt.toDate()
+            : learner.reflectionSubmittedAt?.toDate ? learner.reflectionSubmittedAt.toDate()
             : new Date();
+          // Stable certificate number for this learner, so it can be quoted and checked
+          const certRef = 'DNT-FVA-' + completedAt.getFullYear() + '-' + user.uid.slice(0, 6).toUpperCase();
+          document.getElementById('certRef').textContent = certRef;
+          document.getElementById('certRefBack').textContent = certRef;
           const dateStr = completedAt.toLocaleDateString('en-GB', { year: 'numeric', month: 'long', day: 'numeric' });
 
           document.getElementById('certName').textContent     = name;
