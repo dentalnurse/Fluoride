@@ -1097,6 +1097,10 @@
       if (l) {
         const typeLabels = { written: 'Written Tasks', practical: 'Practical Portfolio', reflection: 'Final Reflection' };
         const allNowPassed = l.writtenPassed && l.practicalPassed && l.reflectionPassed;
+        if (allNowPassed && !l.completedAt) {
+          try { await updateDoc(doc(db, 'learners', id), { completedAt: serverTimestamp() }); l.completedAt = new Date(); }
+          catch (e) { console.warn('Could not record completion date', e); }
+        }
         if (allNowPassed) {
           promptEmail(
             l.email,
