@@ -65,6 +65,31 @@
       return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
     }
 
+    // ── Email: one at a time, with a gap, so EmailJS's rate limit is never hit ──
+    let emailQueue = Promise.resolve();
+    let lastEmailAt = 0;
+    function sendEmail(params) {
+      const run = async () => {
+        if (typeof emailjs === 'undefined') throw new Error('Email service not loaded');
+        for (let attempt = 1; ; attempt++) {
+          const wait = lastEmailAt + 1500 - Date.now();
+          if (wait > 0) await new Promise(r => setTimeout(r, wait));
+          try {
+            const res = await emailjs.send(EMAILJS_CONFIG.serviceId, EMAILJS_CONFIG.templateId, params);
+            lastEmailAt = Date.now();
+            return res;
+          } catch (e) {
+            lastEmailAt = Date.now();
+            console.error('Email failed (attempt ' + attempt + '):', e && (e.status + ' ' + e.text) || e);
+            if (attempt >= 2) throw e;
+          }
+        }
+      };
+      const p = emailQueue.then(run, run);
+      emailQueue = p.catch(() => {});
+      return p;
+    }
+
     // ── Submission records (shared by Written, Practical, Reflection and My Work) ──
     const TYPE_LABELS = { written: 'Written Tasks', practical: 'Practical Portfolio', reflection: 'Final Reflection' };
     const WRITTEN_PROMPTS = [
@@ -502,7 +527,7 @@ return '<div class="content-card" style="cursor:' + (allPassed?'pointer':'defaul
           + '<div ' + row + '>'
           + '<div class="form-group"><label for="entryDate">Date of application *</label><input type="date" id="entryDate" value="' + esc(e.date) + '"/></div>'
           + '<div class="form-group"><label for="entryPatientId">Patient ID * <span style="font-weight:400;color:var(--ink-light)">(initials or practice code, not full name)</span></label><input type="text" id="entryPatientId" maxlength="20" placeholder="e.g. J.S. or 10452" value="' + esc(e.patientId) + '"/></div>'
-          + '<div class="form-group"><label for="entryAge">Age *</label><input type="number" id="entryAge" min="0" max="120" value="' + esc(e.age) + '"/></div>'
+          + '<div class="form-group"><label for="entryAge">Age <span style="font-weight:400;color:var(--ink-light)">(optional)</span></label><input type="number" id="entryAge" min="0" max="120" value="' + esc(e.age) + '"/></div>'
           + '<div class="form-group"><label for="entryGroup">Patient group *</label><select id="entryGroup" style="width:100%;padding:0.5rem;border:1px solid #ddd;border-radius:4px">' + groupOptions + '</select></div>'
           + '</div>'
           + '<h4 style="font-size:0.9rem;margin:0.5rem 0">Product and prescription</h4>'
@@ -744,13 +769,13 @@ return '<div class="content-card" style="cursor:' + (allPassed?'pointer':'defaul
         if (learner[type+'AmendmentsRequested']) learner[type+'AmendmentsRequested'] = false;
 
         if (typeof emailjs !== 'undefined') {
-          emailjs.send(EMAILJS_CONFIG.serviceId, EMAILJS_CONFIG.templateId, {
+          sendEmail({
             to_email: 'emily@dentalnurse.training',
             learner_name: learner.name, learner_email: learner.email, learner_gdc: learner.gdc,
             subject: (newHistoryEntry.isAmendment ? 'Resubmission' : 'New submission') + ': ' + TYPE_LABELS[type] + ' - ' + (learner.name || ''),
             submission_type: TYPE_LABELS[type] + (newHistoryEntry.isAmendment ? ' (amendments resubmitted, version ' + submissionHistory.length + ')' : ''),
             file_url: 'https://fluoride.dentalnurse.training/admin/index.html', submitted_at: new Date().toLocaleString('en-GB')
-          });
+          }).catch(() => {});
         }
         renderSidebar(); showSection(type);
         showToast('Submitted! Your assessor has been notified. ✅', 'success');
@@ -873,10 +898,19 @@ return '<div class="content-card" style="cursor:' + (allPassed?'pointer':'defaul
     const entryFingerprint = (list) => JSON.stringify((list || []).map(e => {
       const o = {}; Object.keys(e).filter(k => k !== 'addedAt' && k !== 'editedAt').sort().forEach(k => o[k] = e[k]); return o;
     }));
-    const entryComplete = (e) => !!(e.date && e.patientId && e.age && e.patientType && e.product && e.rxName && e.rxGdc && e.rxDate
-      && e.supervisorGdc && e.consent && e.consent.type
-      && e.safetyChecks && e.safetyChecks.asthma && e.safetyChecks.allergy && e.safetyChecks.ulcer
-      && e.postOpGiven && e.postOpGiven.rinse && e.postOpGiven.food && e.postOpGiven.brush);
+    const entryMissing = (e) => {
+      const m = [];
+      if (!e.date) m.push('date');
+      if (!e.patientId) m.push('patient ID');
+      if (!(e.patientType || e.patient)) m.push('patient group');
+      if (!e.product) m.push('product');
+      if (!e.rxName || !e.rxGdc || !e.rxDate) m.push('prescriber details');
+      if (!e.supervisorGdc) m.push('supervisor');
+      if (!e.consent || !e.consent.type) m.push('consent');
+      if (!(e.safetyChecks && e.safetyChecks.asthma && e.safetyChecks.allergy && e.safetyChecks.ulcer)) m.push('safety checks');
+      if (!(e.postOpGiven && e.postOpGiven.rinse && e.postOpGiven.food && e.postOpGiven.brush)) m.push('post-op advice');
+      return m;
+    };
 
     function signoffGroups() {
       const groups = {};
@@ -909,9 +943,10 @@ return '<div class="content-card" style="cursor:' + (allPassed?'pointer':'defaul
       const entries = learner.logbookEntries || [];
       const isEditable = !learner.practicalPassed && (!learner.practicalSubmitted || learner.practicalAmendmentsRequested);
       const intro = '<h2>Supervisor sign-off</h2><p style="margin-bottom:1rem">Each supervisor must confirm the entries they supervised before you can submit. They will get an email with a secure link. You can also copy the link and send it to them yourself.</p>';
+      if (!isEditable) { panel.remove(); return; }
       if (entries.length < 10) { panel.innerHTML = intro + '<p style="color:var(--ink-light);font-style:italic">Complete all 10 logbook entries to request sign-off.</p>'; return; }
-      const incomplete = entries.map((e, i) => entryComplete(e) ? null : i + 1).filter(Boolean);
-      if (incomplete.length) { panel.innerHTML = intro + '<p style="color:#92400E">Entr' + (incomplete.length > 1 ? 'ies ' : 'y ') + incomplete.join(', ') + ' ' + (incomplete.length > 1 ? 'are' : 'is') + ' missing details. Please edit ' + (incomplete.length > 1 ? 'them' : 'it') + ' before requesting sign-off.</p>'; return; }
+      const incomplete = entries.map((e, i) => ({ n: i + 1, m: entryMissing(e) })).filter(x => x.m.length);
+      if (incomplete.length) { panel.innerHTML = intro + '<p style="color:#92400E;margin-bottom:0.5rem">Some entries are missing details. Click Edit on each one and add the following before requesting sign-off:</p><ul style="color:#92400E;margin:0;padding-left:1.25rem">' + incomplete.map(x => '<li>Entry ' + x.n + ': ' + x.m.join(', ') + '</li>').join('') + '</ul>'; return; }
 
       const groups = signoffGroups();
       const statuses = await fetchSignoffStatuses();
@@ -969,7 +1004,7 @@ return '<div class="content-card" style="cursor:' + (allPassed?'pointer':'defaul
       let emailed = false;
       if (g.email && typeof emailjs !== 'undefined') {
         try {
-          await emailjs.send(EMAILJS_CONFIG.serviceId, EMAILJS_CONFIG.templateId, {
+          await sendEmail({
             to_email: g.email, to_name: g.name,
             subject: (resendOnly ? 'Reminder: ' : '') + 'Logbook sign-off needed for ' + (learner.name || 'your learner'),
             learner_name: learner.name || '', learner_email: learner.email || '', learner_gdc: learner.gdc || '',
@@ -1011,7 +1046,6 @@ return '<div class="content-card" style="cursor:' + (allPassed?'pointer':'defaul
       const missing = [];
       if (!entry.date) missing.push('date');
       if (!entry.patientId) missing.push('patient ID');
-      if (!entry.age) missing.push('age');
       if (!entry.patientType) missing.push('patient group');
       if (!entry.product) missing.push('product');
       if (!entry.rxName || !entry.rxGdc || !entry.rxDate) missing.push('prescriber details');
@@ -1178,7 +1212,7 @@ return '<div class="content-card" style="cursor:' + (allPassed?'pointer':'defaul
       const link = 'https://fluoride.dentalnurse.training/supervisor-agreement.html?t=' + token;
       if (typeof emailjs === 'undefined') { if (resend) showToast('Email could not be sent. Please try again later.', 'error'); return false; }
       try {
-        await emailjs.send(EMAILJS_CONFIG.serviceId, EMAILJS_CONFIG.templateId, {
+        await sendEmail({
           to_email: sup.email, to_name: sup.name,
           subject: (resend ? 'Reminder: ' : '') + 'Supervisor agreement - Dental Nurse Training Fluoride Varnish Certificate (' + (learner.name || '') + ')',
           learner_name: learner.name || '', learner_email: learner.email || '', learner_gdc: learner.gdc || '',
@@ -1186,7 +1220,7 @@ return '<div class="content-card" style="cursor:' + (allPassed?'pointer':'defaul
           message: 'Dear ' + sup.name + ',\n\nYou have been registered as a clinical supervisor by ' + (learner.name || 'a learner') + ' for their Dental Nurse Training Fluoride Varnish Application Course.\n\nPlease click the link below to read the supervisor guidance and sign the online supervisor agreement (this takes approximately 5 minutes):\n\n' + link + '\n\nYou will be asked to confirm your GDC registration number as part of the agreement. Once you have signed, your details will be reviewed by our assessor.\n\nIf you have any questions, please contact emily@dentalnurse.training.\n\nKind regards,\nEmily Bremner\nDental Nurse Training'
         });
         if (!resend) {
-          emailjs.send(EMAILJS_CONFIG.serviceId, EMAILJS_CONFIG.templateId, {
+          sendEmail({
             to_email: 'emily@dentalnurse.training', to_name: 'Emily',
             subject: 'Supervisor registered - ' + (learner.name || ''),
             learner_name: learner.name || '', learner_email: learner.email || '', learner_gdc: learner.gdc || '',
