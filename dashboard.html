@@ -526,11 +526,13 @@ return '<div class="content-card" style="cursor:' + (allPassed?'pointer':'defaul
         + '<div class="content-card" style="margin-bottom:1.25rem"><h2>Clinical Logbook - ' + entries.length + '/10 entries</h2><p style="margin-bottom:1rem">Log each supervised fluoride varnish application. Every field marked * must be completed. Use initials or a practice code for the patient, never their full name.</p>'
         + (entries.length > 0 ? entriesHtml : '<p style="color:var(--ink-light);font-style:italic">No entries yet. Add your first entry above.</p>')
         + '</div>'
+        + '<div class="content-card" id="signoffPanel" style="margin-bottom:1.25rem"><h2>Supervisor sign-off</h2><p style="color:var(--ink-light)">Loading...</p></div>'
         + caseStudiesFormHtml
         + (!learner.practicalSubmitted || learner.practicalAmendmentsRequested ? '<div class="content-card"><h2>Submit your practical portfolio</h2><p style="margin-bottom:1rem">Make sure you have completed all 10 logbook entries and 2 case studies above, then click Submit.</p><div style="display:flex;gap:0.75rem;flex-wrap:wrap"><button class="btn btn-outline btn-sm" onclick="savePracticalDrafts()">💾 Save all</button><button class="btn btn-primary" id="practicalSubmitBtn" onclick="submitWork(\'practical\')">' + (learner.practicalAmendmentsRequested ? 'Resubmit amendments' : 'Submit practical portfolio') + '</button></div></div>' : '')
         + (learner.practicalFeedback ? '<div class="callout" style="margin-top:1rem"><div class="callout-label">Assessor feedback</div><p>' + learner.practicalFeedback + '</p></div>' : '')
         + submissionHistoryHtml;
       setupUploadZone('practicalUpload', 'practicalFile');
+      renderSignoffPanel();
     }
 
     function renderReflection(el) {
@@ -602,6 +604,7 @@ return '<div class="content-card" style="cursor:' + (allPassed?'pointer':'defaul
         const updateData = {};
         updateData[type+'Submitted'] = true;
         updateData[type+'SubmittedAt'] = serverTimestamp();
+        updateData[type+'AwaitingReview'] = true;
 
         // Collect text fields for written tasks
         if (type === 'written') {
@@ -631,6 +634,15 @@ return '<div class="content-card" style="cursor:' + (allPassed?'pointer':'defaul
             if (btn) { btn.disabled = false; btn.textContent = 'Submit practical portfolio'; }
             return;
           }
+          const groups = signoffGroups();
+          const statuses = await fetchSignoffStatuses();
+          const unsigned = groups.filter(g => (statuses[g.gdc] || {}).state !== 'signed');
+          if (!groups.length || unsigned.length) {
+            showToast('Your supervisor' + (unsigned.length > 1 ? 's' : '') + ' must sign off your logbook first: ' + (unsigned.map(g => g.name).join(', ') || 'no supervisors found'), 'error');
+            if (btn) { btn.disabled = false; btn.textContent = learner.practicalAmendmentsRequested ? 'Resubmit amendments' : 'Submit practical portfolio'; }
+            return;
+          }
+          updateData.logbookSignoffs = groups.map(g => ({ supervisorGdc: g.gdc, supervisorName: g.name, token: statuses[g.gdc].token }));
           updateData.caseStudy1 = caseStudy1;
           updateData.caseStudy2 = caseStudy2;
           // Count completed case studies
@@ -803,6 +815,129 @@ return '<div class="content-card" style="cursor:' + (allPassed?'pointer':'defaul
         console.error(e);
         showToast('Could not save. Please try again.', 'error');
       }
+    };
+
+    // ── Supervisor logbook sign-off ─────────────────────────────────────────
+    const SIGNOFF_BASE = 'https://fluoride.dentalnurse.training/logbook-signoff.html?t=';
+    const entryFingerprint = (list) => JSON.stringify((list || []).map(e => {
+      const o = {}; Object.keys(e).filter(k => k !== 'addedAt' && k !== 'editedAt').sort().forEach(k => o[k] = e[k]); return o;
+    }));
+    const entryComplete = (e) => !!(e.date && e.patientId && e.age && e.patientType && e.product && e.rxName && e.rxGdc && e.rxDate
+      && e.supervisorGdc && e.consent && e.consent.type
+      && e.safetyChecks && e.safetyChecks.asthma && e.safetyChecks.allergy && e.safetyChecks.ulcer
+      && e.postOpGiven && e.postOpGiven.rinse && e.postOpGiven.food && e.postOpGiven.brush);
+
+    function signoffGroups() {
+      const groups = {};
+      (learner.logbookEntries || []).forEach((e, i) => {
+        if (!e.supervisorGdc) return;
+        if (!groups[e.supervisorGdc]) groups[e.supervisorGdc] = { gdc: e.supervisorGdc, name: e.supervisorName || '', email: e.supervisorEmail || '', entries: [], nums: [] };
+        groups[e.supervisorGdc].entries.push(e); groups[e.supervisorGdc].nums.push(i + 1);
+      });
+      return Object.values(groups);
+    }
+
+    async function fetchSignoffStatuses() {
+      const tokens = learner.logbookSignoffTokens || {};
+      const out = {};
+      for (const g of signoffGroups()) {
+        const token = tokens[g.gdc];
+        if (!token) { out[g.gdc] = { state: 'none' }; continue; }
+        let d = null;
+        try { const snap = await getDoc(doc(db, 'logbookSignoffs', token)); d = snap.exists() ? snap.data() : null; } catch (e) { console.error(e); }
+        if (!d) { out[g.gdc] = { state: 'none' }; continue; }
+        const stale = entryFingerprint(d.entries) !== entryFingerprint(g.entries);
+        out[g.gdc] = { token, data: d, state: d.signedAt ? (stale ? 'signed-stale' : 'signed') : (stale ? 'stale' : 'awaiting') };
+      }
+      return out;
+    }
+
+    window.renderSignoffPanel = async () => {
+      const panel = document.getElementById('signoffPanel');
+      if (!panel) return;
+      const entries = learner.logbookEntries || [];
+      const isEditable = !learner.practicalPassed && (!learner.practicalSubmitted || learner.practicalAmendmentsRequested);
+      const intro = '<h2>Supervisor sign-off</h2><p style="margin-bottom:1rem">Each supervisor must confirm the entries they supervised before you can submit. They will get an email with a secure link. You can also copy the link and send it to them yourself.</p>';
+      if (entries.length < 10) { panel.innerHTML = intro + '<p style="color:var(--ink-light);font-style:italic">Complete all 10 logbook entries to request sign-off.</p>'; return; }
+      const incomplete = entries.map((e, i) => entryComplete(e) ? null : i + 1).filter(Boolean);
+      if (incomplete.length) { panel.innerHTML = intro + '<p style="color:#92400E">Entr' + (incomplete.length > 1 ? 'ies ' : 'y ') + incomplete.join(', ') + ' ' + (incomplete.length > 1 ? 'are' : 'is') + ' missing details. Please edit ' + (incomplete.length > 1 ? 'them' : 'it') + ' before requesting sign-off.</p>'; return; }
+
+      const groups = signoffGroups();
+      const statuses = await fetchSignoffStatuses();
+      if (!document.body.contains(panel)) return;
+      const pill = (bg, fg, txt) => '<span style="background:' + bg + ';color:' + fg + ';border-radius:999px;padding:0.15rem 0.65rem;font-size:0.78rem;font-weight:700">' + txt + '</span>';
+      const rows = groups.map(g => {
+        const st = statuses[g.gdc] || { state: 'none' };
+        const gdcArg = esc(g.gdc).replace(/'/g, '&#39;');
+        let badge, actions = '';
+        if (st.state === 'signed') {
+          const when = st.data.signedAt && st.data.signedAt.toDate ? st.data.signedAt.toDate().toLocaleDateString('en-GB') : '';
+          badge = pill('#E8F7EE', '#1A7F4B', '✓ Signed' + (when ? ' on ' + when : ''));
+        } else if (st.state === 'awaiting') {
+          badge = pill('#FEF3C7', '#92400E', 'Awaiting signature');
+          if (isEditable) actions = '<button class="btn btn-outline btn-sm" onclick="sendSignoffRequest(\'' + gdcArg + '\', true)">↩ Resend email</button> <button class="btn btn-outline btn-sm" onclick="copySignoffLink(\'' + gdcArg + '\')">🔗 Copy link</button>';
+        } else if (st.state === 'stale' || st.state === 'signed-stale') {
+          badge = pill('#FDECEA', '#B42318', 'Entries changed since request');
+          if (isEditable) actions = '<button class="btn btn-primary btn-sm" onclick="sendSignoffRequest(\'' + gdcArg + '\')">Send updated request</button>';
+        } else {
+          badge = pill('#EEF2F5', '#4B5563', 'Not requested');
+          if (isEditable) actions = '<button class="btn btn-primary btn-sm" onclick="sendSignoffRequest(\'' + gdcArg + '\')">📧 Send sign-off request</button>';
+        }
+        return '<div style="padding:0.75rem 1rem;border:1px solid #ddd;border-radius:4px;background:#fff;display:flex;flex-wrap:wrap;gap:0.75rem;align-items:center;justify-content:space-between">'
+          + '<div><strong>' + esc(g.name) + '</strong> <span style="color:var(--ink-light);font-size:0.85rem">GDC ' + esc(g.gdc) + '</span>'
+          + '<div style="font-size:0.85rem;color:var(--ink-light);margin-top:0.2rem">Entr' + (g.nums.length > 1 ? 'ies ' : 'y ') + g.nums.join(', ') + (g.email ? ' · ' + esc(g.email) : ' · <span style="color:#B42318">no email on record</span>') + '</div></div>'
+          + '<div style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center">' + badge + actions + '</div></div>';
+      }).join('');
+      const allSigned = groups.length > 0 && groups.every(g => (statuses[g.gdc] || {}).state === 'signed');
+      panel.innerHTML = intro + '<div style="display:flex;flex-direction:column;gap:0.6rem">' + rows + '</div>'
+        + (allSigned ? '<p style="margin-top:1rem;color:#1A7F4B;font-weight:700">All entries have been signed off. You can submit your portfolio.</p>'
+                     : '<p style="margin-top:1rem;font-size:0.85rem;color:var(--ink-light)">If you edit an entry after it has been signed, the supervisor will need to sign it off again.</p>');
+    };
+
+    window.sendSignoffRequest = async (gdc, resendOnly = false) => {
+      const g = signoffGroups().find(x => x.gdc === gdc);
+      if (!g) return;
+      const tokens = { ...(learner.logbookSignoffTokens || {}) };
+      let token = tokens[gdc];
+      try {
+        if (!resendOnly || !token) {
+          token = Array.from(crypto.getRandomValues(new Uint8Array(16))).map(b => b.toString(16).padStart(2, '0')).join('');
+          await setDoc(doc(db, 'logbookSignoffs', token), {
+            token, learnerUid: uid, learnerName: learner.name || '', course: 'fluoride',
+            supervisorName: g.name, supervisorGdc: g.gdc, supervisorEmail: g.email,
+            entries: g.entries, createdAt: serverTimestamp()
+          });
+          tokens[gdc] = token;
+          await updateDoc(doc(db, 'learners', uid), { logbookSignoffTokens: tokens });
+          learner.logbookSignoffTokens = tokens;
+        }
+      } catch (e) {
+        console.error(e); showToast('Could not create the sign-off request. Please try again.', 'error'); return;
+      }
+      const link = SIGNOFF_BASE + token;
+      let emailed = false;
+      if (g.email && typeof emailjs !== 'undefined') {
+        try {
+          await emailjs.send(EMAILJS_CONFIG.serviceId, EMAILJS_CONFIG.templateId, {
+            to_email: g.email, to_name: g.name,
+            subject: (resendOnly ? 'Reminder: ' : '') + 'Logbook sign-off needed for ' + (learner.name || 'your learner'),
+            learner_name: learner.name || '', learner_email: learner.email || '', learner_gdc: learner.gdc || '',
+            submission_type: 'Logbook Sign-off Request', file_url: link, submitted_at: new Date().toLocaleString('en-GB'),
+            message: 'Dear ' + g.name + ',\n\n' + (learner.name || 'Your learner') + ' has completed their clinical logbook on the Dental Nurse Training Fluoride Varnish Application Course and has asked you to confirm the ' + g.entries.length + ' application' + (g.entries.length > 1 ? 's' : '') + ' you supervised.\n\nPlease use the link below to check the entries and sign off:\n\n' + link + '\n\nIt should only take a few minutes. You will be asked to confirm that you were physically present and that the details are accurate.\n\nThank you,\nDental Nurse Training\nemily@dentalnurse.training'
+          });
+          emailed = true;
+        } catch (e) { console.error(e); }
+      }
+      showToast(emailed ? 'Sign-off request emailed to ' + g.email + ' ✅' : 'Request created, but the email could not be sent. Use "Copy link" to send it yourself.', emailed ? 'success' : 'error');
+      renderSignoffPanel();
+    };
+
+    window.copySignoffLink = async (gdc) => {
+      const token = (learner.logbookSignoffTokens || {})[gdc];
+      if (!token) return;
+      const link = SIGNOFF_BASE + token;
+      try { await navigator.clipboard.writeText(link); showToast('Link copied ✅'); }
+      catch (e) { prompt('Copy this link and send it to your supervisor:', link); }
     };
 
     window.addLogbookEntry = async () => {

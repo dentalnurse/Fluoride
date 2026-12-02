@@ -321,6 +321,20 @@
     // ── Submissions tab ──────────────────────────────────────────────────
     let subFilter = 'all';
 
+    // Work needs marking if it is submitted, not passed, not waiting on the learner,
+    // and has not been reviewed since it was last (re)submitted.
+    function needsReview(l, type) {
+      if (!l[type + 'Submitted'] || l[type + 'Passed'] || l[type + 'AmendmentsRequested']) return false;
+      if (l[type + 'AwaitingReview'] !== undefined) return l[type + 'AwaitingReview'] === true;
+      // Older records without the flag: no feedback yet, or the last submission was an amendment
+      const hist = l[type + 'SubmissionHistory'] || [];
+      return !l[type + 'Feedback'] || !!(hist.length && hist[hist.length - 1].isAmendment);
+    }
+    function isResubmission(l, type) {
+      const hist = l[type + 'SubmissionHistory'] || [];
+      return hist.length > 1 || !!(hist.length && hist[hist.length - 1].isAmendment);
+    }
+
     function renderSubmissionsTab(el) {
       const allRows = learners.flatMap(l => {
         const rows = [];
@@ -333,10 +347,10 @@
         el.innerHTML = '<div style="text-align:center;padding:3rem;color:var(--ink-light)">No submissions yet.</div>';
         return;
       }
-      const filtered = subFilter === 'pending' ? allRows.filter(r => !r.passed && !r.feedback)
+      const filtered = subFilter === 'pending' ? allRows.filter(r => needsReview(r.l, r.type))
                      : subFilter === 'passed'  ? allRows.filter(r =>  r.passed)
                      : allRows;
-      const counts = { all: allRows.length, pending: allRows.filter(r=>!r.passed && !r.feedback).length, passed: allRows.filter(r=>r.passed).length };
+      const counts = { all: allRows.length, pending: allRows.filter(r => needsReview(r.l, r.type)).length, passed: allRows.filter(r=>r.passed).length };
       el.innerHTML = `
         <div style="display:flex;gap:0.5rem;margin-bottom:1rem;flex-wrap:wrap;align-items:center">
           ${[['all','All'],['pending','Awaiting review'],['passed','Passed']].map(([v,lbl]) =>
@@ -353,7 +367,11 @@
               <td><span class="pill pill-teal">${label}</span></td>
               <td style="font-size:0.82rem;color:var(--ink-light)">${at?.toDate ? at.toDate().toLocaleDateString('en-GB') : '-'}</td>
               <td>${url ? url.split(', ').map(u=>`<a href="${u}" target="_blank" class="submission-link" style="display:block;margin-bottom:2px">📥 Download</a>`).join('') : '<span style="color:var(--ink-light);font-size:0.82rem">Text only</span>'}</td>
-              <td style="font-size:0.82rem">${passed ? '<span class="pill pill-green">Passed</span>' : (l[`${type}AmendmentsRequested`] || feedback) ? '<span style="color:#D97706">Awaiting amendments</span>' : '<span style="color:var(--ink-light)">Awaiting review</span>'}</td>
+              <td style="font-size:0.82rem">${passed ? '<span class="pill pill-green">Passed</span>'
+                : needsReview(l, type) ? (isResubmission(l, type) ? '<span class="pill pill-orange">Resubmitted - needs marking</span>' : '<span style="color:var(--ink-light)">Awaiting review</span>')
+                : l[`${type}AmendmentsRequested`] ? '<span style="color:#D97706">Awaiting amendments</span>'
+                : '<span style="color:var(--ink-light)">Feedback given</span>'}
+                ${type === 'practical' && Array.isArray(l.logbookSignoffs) && l.logbookSignoffs.length ? `<div style="margin-top:0.3rem;color:#1A7F4B">✓ Logbook signed off by ${l.logbookSignoffs.map(s => s.supervisorName).join(', ')}</div>` : ''}</td>
               <td>
                 <div class="admin-actions">
                   <button class="btn btn-primary btn-sm" onclick="openFeedbackModal('${l.id}','${type}','${l.name}')">${feedback ? 'Edit feedback' : 'Add feedback'}</button>
@@ -871,16 +889,14 @@
     window.saveFeedback = async (id, type) => {
       const text = document.getElementById('feedbackText').value;
       const amendmentsRequested = document.getElementById('amendmentsCheckbox').checked;
-      const updateData = { [`${type}Feedback`]: text };
-      if (amendmentsRequested) {
-        updateData[`${type}AmendmentsRequested`] = true;
-        updateData[`${type}Passed`] = false;
-      }
+      const updateData = { [`${type}Feedback`]: text, [`${type}AmendmentsRequested`]: amendmentsRequested, [`${type}AwaitingReview`]: false };
+      if (amendmentsRequested) updateData[`${type}Passed`] = false;
       await updateDoc(doc(db, 'learners', id), updateData);
       const l = learners.find(x => x.id === id);
       if (l) {
         l[`${type}Feedback`] = text;
         l[`${type}AmendmentsRequested`] = amendmentsRequested;
+        l[`${type}AwaitingReview`] = false;
         if (amendmentsRequested) l[`${type}Passed`] = false;
       }
       closeModal();
@@ -893,16 +909,16 @@
         promptEmail(
           l.email,
           'Feedback available: ' + typeLabels[type] + ' - Dental Nurse Training Fluoride Varnish Certificate',
-          'Hi ' + l.name + ',\n\nI have reviewed your ' + typeLabels[type] + ' and feedback is now available in your course dashboard.\n\nPlease log in to view it:\nhttps://fluoride.dentalnurse.training/login.html\n\nIf you have any questions, please reply to this email.\n\nKind regards,\nEmily Bremner\nDental Nurse Training'
+          'Hi ' + l.name + ',\n\n' + message + '\n\nIf you have any questions, please reply to this email.\n\nKind regards,\nEmily Bremner\nDental Nurse Training'
         );
       }
     };
 
     window.markPassed = async (id, type, name) => {
       if (!confirm('Mark ' + name + ' as passed for ' + type + '?')) return;
-      await updateDoc(doc(db, 'learners', id), { [type + 'Passed']: true });
+      await updateDoc(doc(db, 'learners', id), { [type + 'Passed']: true, [type + 'AwaitingReview']: false, [type + 'AmendmentsRequested']: false });
       const l = learners.find(x => x.id === id);
-      if (l) l[type + 'Passed'] = true;
+      if (l) { l[type + 'Passed'] = true; l[type + 'AwaitingReview'] = false; l[type + 'AmendmentsRequested'] = false; }
       showToast(name + ' marked as passed for ' + type + ' ✅', 'success');
       if (l) {
         const typeLabels = { written: 'Written Tasks', practical: 'Practical Portfolio', reflection: 'Final Reflection' };
