@@ -440,14 +440,14 @@ return '<div class="content-card" style="cursor:' + (allPassed?'pointer':'defaul
       if (isEditable) {
         const getWordCount = (text) => (text.match(/\b\w+\b/g) || []).length;
         tasksFormHtml = '<div class="content-card" style="margin-top:1.5rem"><h2>Your written task answers</h2>'
-          + '<p style="margin-bottom:1.5rem;color:var(--ink-light)">Complete all three tasks below. Each task should be 400-600 words. Your work is automatically saved as you type.</p>';
+          + '<p style="margin-bottom:1.5rem;color:var(--ink-light)">Complete all three tasks below. The recommended length for each task is 400-600 words. Your work is automatically saved as you type.</p>';
         for (let i = 1; i <= 3; i++) {
           const taskText = learner['writtenTask' + i] || '';
           const wordCount = getWordCount(taskText);
           const charCount = taskText.length;
           const isComplete = wordCount >= 400 && wordCount <= 600;
           const statusColor = charCount === 0 ? 'var(--ink-light)' : isComplete ? '#1A7F4B' : '#FFA500';
-          const statusText = charCount === 0 ? 'Not started' : isComplete ? '✓ Complete' : (wordCount < 400 ? 'Under the 400-600 guide' : 'Over the 400-600 guide');
+          const statusText = charCount === 0 ? 'Not started' : isComplete ? '✓ Complete' : (wordCount < 400 ? 'Under the recommended 400-600' : 'Over the recommended 400-600 (fine to submit)');
           tasksFormHtml += '<div style="margin-bottom:1.75rem"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem">'
             + '<label for="writtenTask' + i + '" style="font-weight:600;font-size:0.95rem"><strong>Task ' + i + ':</strong> <span style="font-size:0.85rem;color:var(--ink-light)">(400-600 words)</span></label>'
             + '<span style="font-size:0.85rem;color:' + statusColor + ';font-weight:700">' + statusText + ' • ' + wordCount + ' words</span>'
@@ -638,14 +638,14 @@ return '<div class="content-card" style="cursor:' + (allPassed?'pointer':'defaul
         + reflectionPrevHtml
         + '<div class="content-card"><h2>Reflective account</h2>'
         + '<div class="callout" style="margin-bottom:1.5rem"><div class="callout-label">Example structure</div><p>What I knew before starting · What the course taught me · How my practice has changed · Challenges I encountered · What I would do differently</p></div>'
-        + (!learner.reflectionSubmitted || learner.reflectionAmendmentsRequested ? '<div class="form-group"><label for="reflectionText">Your reflective account (300-500 words)</label><textarea id="reflectionText" style="min-height:280px" placeholder="Write your reflective account here..." oninput="updateReflectionCount()">' + esc(reflDraft) + '</textarea><div id="reflectionCount" style="font-size:0.85rem;margin-top:0.4rem;color:var(--ink-light)">' + countWords(reflDraft) + ' words (guide: 300-500)</div></div><div style="display:flex;gap:0.75rem;margin-top:1rem;flex-wrap:wrap"><button class="btn btn-outline btn-sm" onclick="saveReflectionDraft()">Save draft</button><button class="btn btn-primary" id="reflectionSubmitBtn" onclick="submitWork(\'reflection\')">' + (learner.reflectionAmendmentsRequested ? 'Resubmit amendments' : 'Submit reflective account') + '</button></div>' + reflectionHistoryHtml : '<div style="background:var(--off-white);border-radius:var(--radius);padding:1.25rem;white-space:pre-wrap">' + esc(learner.reflectionText || '') + '</div>' + reflectionHistoryHtml)
+        + (!learner.reflectionSubmitted || learner.reflectionAmendmentsRequested ? '<div class="form-group"><label for="reflectionText">Your reflective account (300-500 words)</label><textarea id="reflectionText" style="min-height:280px" placeholder="Write your reflective account here..." oninput="updateReflectionCount()">' + esc(reflDraft) + '</textarea><div id="reflectionCount" style="font-size:0.85rem;margin-top:0.4rem;color:var(--ink-light)">' + countWords(reflDraft) + ' words (recommended: 300-500)</div></div><div style="display:flex;gap:0.75rem;margin-top:1rem;flex-wrap:wrap"><button class="btn btn-outline btn-sm" onclick="saveReflectionDraft()">Save draft</button><button class="btn btn-primary" id="reflectionSubmitBtn" onclick="submitWork(\'reflection\')">' + (learner.reflectionAmendmentsRequested ? 'Resubmit amendments' : 'Submit reflective account') + '</button></div>' + reflectionHistoryHtml : '<div style="background:var(--off-white);border-radius:var(--radius);padding:1.25rem;white-space:pre-wrap">' + esc(learner.reflectionText || '') + '</div>' + reflectionHistoryHtml)
         + '</div>';
     }
 
     window.updateReflectionCount = () => {
       const n = countWords(document.getElementById('reflectionText')?.value);
       const el = document.getElementById('reflectionCount');
-      if (el) { el.textContent = n + ' words (guide: 300-500)'; el.style.color = n >= 300 && n <= 500 ? '#1A7F4B' : 'var(--ink-light)'; }
+      if (el) { el.textContent = n + ' words (recommended: 300-500)'; el.style.color = n >= 300 && n <= 500 ? '#1A7F4B' : 'var(--ink-light)'; }
     };
 
     const pendingFiles = {};
@@ -678,18 +678,19 @@ return '<div class="content-card" style="cursor:' + (allPassed?'pointer':'defaul
 
         // Collect text fields for written tasks
         if (type === 'written') {
-          // Every task needs an answer. 400-600 words is guidance: outside it, ask, don't block
+          // Every task needs an answer. 400-600 words is a recommendation only: going over is fine,
+          // going under asks the learner to confirm (in case they submitted too early)
           const empty = [], outside = [];
           for (let i = 1; i <= 3; i++) {
             const text = document.getElementById('writtenTask' + i)?.value?.trim() || '';
             const wordCount = countWords(text);
             if (!text) empty.push(i);
-            else if (wordCount < 400 || wordCount > 600) outside.push('Task ' + i + ': ' + wordCount + ' words');
+            else if (wordCount < 400) outside.push('Task ' + i + ': ' + wordCount + ' words');
             updateData['writtenTask' + i] = text;
           }
           const resetBtn = () => { if (btn) { btn.disabled = false; btn.textContent = learner.writtenAmendmentsRequested ? 'Resubmit amendments' : 'Submit written tasks'; } };
           if (empty.length) { showToast('Please write an answer for Task ' + empty.join(' and ') + ' before submitting.', 'error'); resetBtn(); return; }
-          if (outside.length && !confirm('The guide for each task is 400-600 words.\n\n' + outside.join('\n') + '\n\nDo you want to submit anyway?')) { resetBtn(); return; }
+          if (outside.length && !confirm('The recommended length for each task is 400-600 words. These are shorter:\n\n' + outside.join('\n') + '\n\nDo you want to submit anyway?')) { resetBtn(); return; }
         }
 
         // Collect text fields for practical case studies
@@ -723,7 +724,7 @@ return '<div class="content-card" style="cursor:' + (allPassed?'pointer':'defaul
           const n = countWords(rt);
           const resetBtn = () => { if (btn) { btn.disabled = false; btn.textContent = learner.reflectionAmendmentsRequested ? 'Resubmit amendments' : 'Submit reflective account'; } };
           if (!rt) { showToast('Please write your reflective account before submitting.', 'error'); resetBtn(); return; }
-          if ((n < 300 || n > 500) && !confirm('The guide for the reflective account is 300-500 words. Yours is ' + n + ' words.\n\nDo you want to submit anyway?')) { resetBtn(); return; }
+          if (n < 300 && !confirm('The recommended length for the reflective account is 300-500 words. Yours is ' + n + ' words.\n\nDo you want to submit anyway?')) { resetBtn(); return; }
         }
 
         // Add to submission history (versioning). Keep the feedback with the version it was given on.
@@ -814,7 +815,7 @@ return '<div class="content-card" style="cursor:' + (allPassed?'pointer':'defaul
         const statusSpan = labels[labels.length - 1];
         const isComplete = wordCount >= 400 && wordCount <= 600;
         const statusColor = charCount === 0 ? 'var(--ink-light)' : isComplete ? '#1A7F4B' : '#FFA500';
-        const statusText = charCount === 0 ? 'Not started' : isComplete ? '✓ Complete' : (wordCount < 400 ? 'Under the 400-600 guide' : 'Over the 400-600 guide');
+        const statusText = charCount === 0 ? 'Not started' : isComplete ? '✓ Complete' : (wordCount < 400 ? 'Under the recommended 400-600' : 'Over the recommended 400-600 (fine to submit)');
         statusSpan.style.color = statusColor;
         statusSpan.textContent = statusText + ' • ' + wordCount + ' words';
       }
