@@ -321,6 +321,20 @@
     // ── Submissions tab ──────────────────────────────────────────────────
     let subFilter = 'all';
 
+    // Work needs marking if it is submitted, not passed, not waiting on the learner,
+    // and has not been reviewed since it was last (re)submitted.
+    function needsReview(l, type) {
+      if (!l[type + 'Submitted'] || l[type + 'Passed'] || l[type + 'AmendmentsRequested']) return false;
+      if (l[type + 'AwaitingReview'] !== undefined) return l[type + 'AwaitingReview'] === true;
+      // Older records without the flag: no feedback yet, or the last submission was an amendment
+      const hist = l[type + 'SubmissionHistory'] || [];
+      return !l[type + 'Feedback'] || !!(hist.length && hist[hist.length - 1].isAmendment);
+    }
+    function isResubmission(l, type) {
+      const hist = l[type + 'SubmissionHistory'] || [];
+      return hist.length > 1 || !!(hist.length && hist[hist.length - 1].isAmendment);
+    }
+
     function renderSubmissionsTab(el) {
       const allRows = learners.flatMap(l => {
         const rows = [];
@@ -333,10 +347,10 @@
         el.innerHTML = '<div style="text-align:center;padding:3rem;color:var(--ink-light)">No submissions yet.</div>';
         return;
       }
-      const filtered = subFilter === 'pending' ? allRows.filter(r => !r.passed && !r.feedback)
+      const filtered = subFilter === 'pending' ? allRows.filter(r => needsReview(r.l, r.type))
                      : subFilter === 'passed'  ? allRows.filter(r =>  r.passed)
                      : allRows;
-      const counts = { all: allRows.length, pending: allRows.filter(r=>!r.passed && !r.feedback).length, passed: allRows.filter(r=>r.passed).length };
+      const counts = { all: allRows.length, pending: allRows.filter(r => needsReview(r.l, r.type)).length, passed: allRows.filter(r=>r.passed).length };
       el.innerHTML = `
         <div style="display:flex;gap:0.5rem;margin-bottom:1rem;flex-wrap:wrap;align-items:center">
           ${[['all','All'],['pending','Awaiting review'],['passed','Passed']].map(([v,lbl]) =>
@@ -345,15 +359,19 @@
         </div>
         <table class="admin-table">
           <thead><tr>
-            <th>Learner</th><th>Submission</th><th>Submitted</th><th>File</th><th>Status</th><th>Actions</th>
+            <th>Learner</th><th>Submission</th><th>Submitted</th><th>Work</th><th>Status</th><th>Actions</th>
           </tr></thead>
           <tbody>
             ${filtered.length ? filtered.map(({ l, type, label, url, feedback, passed, at }) => `<tr>
               <td><div class="td-name">${l.name}</div><div class="td-email">${l.email||'—'}</div></td>
               <td><span class="pill pill-teal">${label}</span></td>
               <td style="font-size:0.82rem;color:var(--ink-light)">${at?.toDate ? at.toDate().toLocaleDateString('en-GB') : '-'}</td>
-              <td>${url ? url.split(', ').map(u=>`<a href="${u}" target="_blank" class="submission-link" style="display:block;margin-bottom:2px">📥 Download</a>`).join('') : '<span style="color:var(--ink-light);font-size:0.82rem">Text only</span>'}</td>
-              <td style="font-size:0.82rem">${passed ? '<span class="pill pill-green">Passed</span>' : (l[`${type}AmendmentsRequested`] || feedback) ? '<span style="color:#D97706">Awaiting amendments</span>' : '<span style="color:var(--ink-light)">Awaiting review</span>'}</td>
+              <td><button class="btn btn-outline btn-sm" onclick="openSubmissionViewer('${l.id}','${type}')">📄 View${(l[type+'SubmissionHistory']||[]).length > 1 ? ' (' + l[type+'SubmissionHistory'].length + ' versions)' : ''}</button>${url ? url.split(', ').map(u=>`<a href="${u}" target="_blank" class="submission-link" style="display:block;margin-top:4px">📥 Download</a>`).join('') : ''}</td>
+              <td style="font-size:0.82rem">${passed ? '<span class="pill pill-green">Passed</span>'
+                : needsReview(l, type) ? (isResubmission(l, type) ? '<span class="pill pill-orange">Resubmitted - needs marking</span>' : '<span style="color:var(--ink-light)">Awaiting review</span>')
+                : l[`${type}AmendmentsRequested`] ? '<span style="color:#D97706">Awaiting amendments</span>'
+                : '<span style="color:var(--ink-light)">Feedback given</span>'}
+                ${type === 'practical' && Array.isArray(l.logbookSignoffs) && l.logbookSignoffs.length ? `<div style="margin-top:0.3rem;color:#1A7F4B">✓ Logbook signed off by ${l.logbookSignoffs.map(s => s.supervisorName).join(', ')}</div>` : ''}</td>
               <td>
                 <div class="admin-actions">
                   <button class="btn btn-primary btn-sm" onclick="openFeedbackModal('${l.id}','${type}','${l.name}')">${feedback ? 'Edit feedback' : 'Add feedback'}</button>
@@ -603,7 +621,7 @@
       openLearnerModal(id);
     };
 
-    window.closeModal = () => document.getElementById('learnerModal').classList.add('hidden');
+    window.closeModal = () => { document.getElementById('learnerModal').classList.add('hidden'); const m = document.getElementById('learnerModalContent'); m.style.maxWidth = ''; m.style.width = ''; };
 
     window.sendWelcomeEmail = (id) => {
       const l = learners.find(x => x.id === id);
@@ -840,6 +858,61 @@
       await loadLearners();
     };
 
+    // ── Submission viewer (every version, with the feedback given on each) ──
+    const SUB_LABELS = { written: 'Written Tasks', practical: 'Practical Portfolio', reflection: 'Final Reflection' };
+    const WRITTEN_PROMPTS = [
+      'Explain the consent process as it applies to fluoride varnish application',
+      'Explain your responsibilities as a GDC registrant and the professional and legal requirements when applying fluoride varnish',
+      'Explain the science of fluoride and how it prevents dental caries'
+    ];
+    const hEsc = (x) => String(x || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    const wcount = (t) => ((t || '').match(/\b\w+\b/g) || []).length;
+    const tBlock = (t) => `<div style="white-space:pre-wrap;line-height:1.6;background:#fff;border:1px solid var(--border);border-radius:4px;padding:0.75rem;font-size:0.88rem;max-height:420px;overflow-y:auto">${hEsc(t)}</div>`;
+    const dFmt = (d) => { if (!d) return ''; const x = d.toDate ? d.toDate() : new Date(d); return isNaN(x) ? '' : x.toLocaleDateString('en-GB', { day:'numeric', month:'long', year:'numeric' }); };
+
+    function versionBody(type, sub) {
+      if (type === 'written') return [1,2,3].map(i => `<h4 style="margin:0.9rem 0 0.3rem;font-size:0.9rem">Task ${i}: <span style="font-weight:400">${WRITTEN_PROMPTS[i-1]}</span> <span style="color:var(--ink-light);font-weight:400">(${wcount(sub['writtenTask'+i])} words)</span></h4>${tBlock(sub['writtenTask'+i])}`).join('');
+      if (type === 'reflection') return `<h4 style="margin:0.9rem 0 0.3rem;font-size:0.9rem">Reflective account <span style="color:var(--ink-light);font-weight:400">(${wcount(sub.text)} words)</span></h4>${tBlock(sub.text)}`;
+      const lb = sub.logbookEntries;
+      const ok = (o, k) => o && k.every(x => o[x]);
+      const lbHtml = Array.isArray(lb) ? `<h4 style="margin:0.9rem 0 0.3rem;font-size:0.9rem">Clinical logbook (${lb.length} entries)</h4><div style="overflow-x:auto"><table class="admin-table" style="font-size:0.78rem">
+          <thead><tr><th>#</th><th>Date</th><th>Patient</th><th>Age</th><th>Group</th><th>Product</th><th>Prescribed by</th><th>Supervisor</th><th>Consent</th><th>Safety</th><th>Post-op</th><th>Notes</th></tr></thead>
+          <tbody>${lb.map((e,i) => `<tr><td>${i+1}</td><td>${hEsc(dFmt(e.date) || e.date)}</td><td>${hEsc(e.patientId)}</td><td>${hEsc(e.age)}</td><td>${hEsc(e.patientType || e.patient)}</td><td>${hEsc(e.product)}</td><td>${hEsc(e.rxName)}${e.rxGdc ? ' (GDC ' + hEsc(e.rxGdc) + ')' : ''}</td><td>${hEsc(e.supervisorName || e.supervisor)}${e.supervisorGdc ? ' (GDC ' + hEsc(e.supervisorGdc) + ')' : ''}</td><td>${e.consent ? (e.consent.type === 'guardian' ? 'Guardian' + (e.consent.guardianRel ? ' (' + hEsc(e.consent.guardianRel) + ')' : '') : 'Patient') : '-'}</td><td>${ok(e.safetyChecks,['asthma','allergy','ulcer']) ? '✓' : '✗'}</td><td>${ok(e.postOpGiven,['rinse','food','brush']) ? '✓' : '✗'}</td><td>${hEsc(e.notes)}</td></tr>`).join('')}</tbody></table></div>`
+        : '<p style="font-size:0.85rem;color:var(--ink-light);margin-top:0.75rem">Logbook was not saved with this version (submitted before records were kept).</p>';
+      return lbHtml + [1,2].map(i => `<h4 style="margin:0.9rem 0 0.3rem;font-size:0.9rem">Case study ${i} <span style="color:var(--ink-light);font-weight:400">(${wcount(sub['caseStudy'+i])} words)</span></h4>${tBlock(sub['caseStudy'+i])}`).join('');
+    }
+
+    window.openSubmissionViewer = (id, type) => {
+      const l = learners.find(x => x.id === id);
+      if (!l) return;
+      let hist = l[type + 'SubmissionHistory'] || [];
+      // Older submissions made before version history existed: show the current saved work
+      if (!hist.length) hist = [{ submittedAt: l[type + 'SubmittedAt'], writtenTask1: l.writtenTask1, writtenTask2: l.writtenTask2, writtenTask3: l.writtenTask3,
+        caseStudy1: l.caseStudy1, caseStudy2: l.caseStudy2, logbookEntries: l.logbookEntries, text: l.reflectionText || l.reflectionDraft, fileUrl: l[type + 'FileUrl'] }];
+      const last = hist.length - 1;
+      const versions = hist.map((sub, idx) => {
+        const fb = sub.feedback || (idx === last && !l[type + 'AwaitingReview'] ? l[type + 'Feedback'] : '');
+        const outcome = sub.outcome || (idx < last ? 'amendments' : l[type + 'Passed'] ? 'passed' : l[type + 'AmendmentsRequested'] ? 'amendments' : needsReview(l, type) ? 'awaiting' : 'feedback');
+        const pill = { passed: '<span class="pill pill-green">Passed</span>', amendments: '<span class="pill pill-orange">Amendments requested</span>', awaiting: '<span class="pill pill-teal">Needs marking</span>', feedback: '<span class="pill pill-grey">Feedback given</span>' }[outcome];
+        return `<details ${idx === last ? 'open' : ''} style="border:1px solid var(--border);border-radius:var(--radius);padding:0.75rem 1rem;margin-bottom:0.75rem;background:var(--off-white)">
+          <summary style="cursor:pointer;font-weight:700;display:flex;gap:0.6rem;align-items:center;flex-wrap:wrap">Version ${idx+1} <span style="font-weight:400;color:var(--ink-light);font-size:0.85rem">${sub.isAmendment ? 'Amendment' : 'Initial'} · ${dFmt(sub.submittedAt) || 'date not recorded'}</span> ${pill}</summary>
+          ${fb ? `<div style="margin-top:0.75rem;background:#FFF8E7;border-left:3px solid #D97706;padding:0.6rem 0.85rem;font-size:0.85rem;white-space:pre-wrap"><strong>Your feedback on this version:</strong>\n${hEsc(fb)}</div>` : ''}
+          ${versionBody(type, sub)}
+          ${sub.fileUrl ? sub.fileUrl.split(', ').map(u => `<a href="${hEsc(u)}" target="_blank" class="submission-link" style="display:inline-block;margin-top:0.5rem;margin-right:0.75rem">📥 Download file</a>`).join('') : ''}
+        </details>`;
+      }).reverse().join('');
+      document.getElementById('learnerModalContent').innerHTML = `
+        <div class="modal-header"><h3>${SUB_LABELS[type]} - ${hEsc(l.name)}</h3><button class="modal-close" onclick="closeModal()">×</button></div>
+        <p style="font-size:0.85rem;color:var(--ink-light);margin-bottom:1rem">${hist.length} version${hist.length > 1 ? 's' : ''}, newest first. Click a version to open or close it.</p>
+        ${versions}
+        <div class="modal-footer">
+          <button class="btn btn-outline" onclick="closeModal()">Close</button>
+          <button class="btn btn-primary" onclick="openFeedbackModal('${id}','${type}','${hEsc(l.name).replace(/'/g, '&#39;')}')">${needsReview(l, type) ? 'Mark this version' : 'Edit feedback'}</button>
+        </div>`;
+      const m = document.getElementById('learnerModalContent'); m.style.maxWidth = '960px'; m.style.width = '95%';
+      document.getElementById('learnerModal').classList.remove('hidden');
+    };
+
     // ── Feedback modal ────────────────────────────────────────────────────
     window.openFeedbackModal = (id, type, name) => {
       const l = learners.find(x => x.id === id);
@@ -871,16 +944,21 @@
     window.saveFeedback = async (id, type) => {
       const text = document.getElementById('feedbackText').value;
       const amendmentsRequested = document.getElementById('amendmentsCheckbox').checked;
-      const updateData = { [`${type}Feedback`]: text };
-      if (amendmentsRequested) {
-        updateData[`${type}AmendmentsRequested`] = true;
-        updateData[`${type}Passed`] = false;
+      const updateData = { [`${type}Feedback`]: text, [`${type}AmendmentsRequested`]: amendmentsRequested, [`${type}AwaitingReview`]: false };
+      if (amendmentsRequested) updateData[`${type}Passed`] = false;
+      const lr = learners.find(x => x.id === id);
+      const hist = (lr?.[`${type}SubmissionHistory`] || []).map(h => ({ ...h }));
+      if (hist.length) {
+        Object.assign(hist[hist.length - 1], { feedback: text, feedbackAt: new Date().toISOString(), outcome: amendmentsRequested ? 'amendments' : 'feedback' });
+        updateData[`${type}SubmissionHistory`] = hist;
       }
       await updateDoc(doc(db, 'learners', id), updateData);
       const l = learners.find(x => x.id === id);
+      if (l && hist.length) l[`${type}SubmissionHistory`] = hist;
       if (l) {
         l[`${type}Feedback`] = text;
         l[`${type}AmendmentsRequested`] = amendmentsRequested;
+        l[`${type}AwaitingReview`] = false;
         if (amendmentsRequested) l[`${type}Passed`] = false;
       }
       closeModal();
@@ -893,16 +971,20 @@
         promptEmail(
           l.email,
           'Feedback available: ' + typeLabels[type] + ' - Dental Nurse Training Fluoride Varnish Certificate',
-          'Hi ' + l.name + ',\n\nI have reviewed your ' + typeLabels[type] + ' and feedback is now available in your course dashboard.\n\nPlease log in to view it:\nhttps://fluoride.dentalnurse.training/login.html\n\nIf you have any questions, please reply to this email.\n\nKind regards,\nEmily Bremner\nDental Nurse Training'
+          'Hi ' + l.name + ',\n\n' + message + '\n\nIf you have any questions, please reply to this email.\n\nKind regards,\nEmily Bremner\nDental Nurse Training'
         );
       }
     };
 
     window.markPassed = async (id, type, name) => {
       if (!confirm('Mark ' + name + ' as passed for ' + type + '?')) return;
-      await updateDoc(doc(db, 'learners', id), { [type + 'Passed']: true });
+      const lp = learners.find(x => x.id === id);
+      const hist = (lp?.[type + 'SubmissionHistory'] || []).map(h => ({ ...h }));
+      const upd = { [type + 'Passed']: true, [type + 'AwaitingReview']: false, [type + 'AmendmentsRequested']: false };
+      if (hist.length) { Object.assign(hist[hist.length - 1], { outcome: 'passed', passedAt: new Date().toISOString() }); upd[type + 'SubmissionHistory'] = hist; }
+      await updateDoc(doc(db, 'learners', id), upd);
       const l = learners.find(x => x.id === id);
-      if (l) l[type + 'Passed'] = true;
+      if (l) { l[type + 'Passed'] = true; l[type + 'AwaitingReview'] = false; l[type + 'AmendmentsRequested'] = false; if (hist.length) l[type + 'SubmissionHistory'] = hist; }
       showToast(name + ' marked as passed for ' + type + ' ✅', 'success');
       if (l) {
         const typeLabels = { written: 'Written Tasks', practical: 'Practical Portfolio', reflection: 'Final Reflection' };

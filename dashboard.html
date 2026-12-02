@@ -65,6 +65,111 @@
       return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
     }
 
+    // ── Submission records (shared by Written, Practical, Reflection and My Work) ──
+    const TYPE_LABELS = { written: 'Written Tasks', practical: 'Practical Portfolio', reflection: 'Final Reflection' };
+    const WRITTEN_PROMPTS = [
+      'Explain the consent process as it applies to fluoride varnish application',
+      'Explain your responsibilities as a GDC registrant and the professional and legal requirements when applying fluoride varnish',
+      'Explain the science of fluoride and how it prevents dental caries'
+    ];
+    const countWords = (t) => ((t || '').match(/\b\w+\b/g) || []).length;
+    const textBlock = (t) => '<div style="white-space:pre-wrap;line-height:1.6;background:#fff;border:1px solid #ddd;border-radius:4px;padding:0.85rem;font-size:0.92rem">' + esc(t) + '</div>';
+    const fmtDate = (d) => { if (!d) return ''; const x = d.toDate ? d.toDate() : new Date(d); return isNaN(x) ? '' : x.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }); };
+
+    function versionStatus(type, idx) {
+      const hist = learner[type + 'SubmissionHistory'] || [];
+      const sub = hist[idx] || {};
+      const isLast = idx === hist.length - 1;
+      const o = sub.outcome || (!isLast ? 'amendments'
+        : learner[type + 'Passed'] ? 'passed'
+        : learner[type + 'AmendmentsRequested'] ? 'amendments'
+        : (learner[type + 'AwaitingReview'] || !learner[type + 'Feedback']) ? 'awaiting' : 'feedback');
+      return { passed: ['Passed', '#1A7F4B', '#E8F7EE'], amendments: ['Amendments requested', '#92400E', '#FEF3C7'],
+               awaiting: ['Awaiting marking', '#005A5F', '#E0F2F1'], feedback: ['Feedback given', '#374151', '#EEF2F5'] }[o];
+    }
+    function versionFeedback(type, idx) {
+      const hist = learner[type + 'SubmissionHistory'] || [];
+      if (hist[idx] && hist[idx].feedback) return hist[idx].feedback;
+      if (idx === hist.length - 1 && !learner[type + 'AwaitingReview']) return learner[type + 'Feedback'] || '';
+      return '';
+    }
+    function versionContentHtml(type, sub) {
+      let h = '';
+      if (type === 'written') {
+        [1, 2, 3].forEach(i => {
+          const t = sub['writtenTask' + i] || '';
+          h += '<h4 style="margin:1rem 0 0.4rem">Task ' + i + ': <span style="font-weight:400">' + WRITTEN_PROMPTS[i - 1] + '</span></h4>'
+            + '<div style="font-size:0.8rem;color:var(--ink-light);margin-bottom:0.3rem">' + countWords(t) + ' words</div>' + textBlock(t);
+        });
+      } else if (type === 'practical') {
+        const lb = sub.logbookEntries;
+        if (Array.isArray(lb)) {
+          h += '<h4 style="margin:1rem 0 0.4rem">Clinical logbook (' + lb.length + ' entries)</h4><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:0.8rem;min-width:700px">'
+            + '<tr>' + ['#', 'Date', 'Patient', 'Age', 'Group', 'Product', 'Prescribed by', 'Supervisor', 'Consent', 'Safety', 'Post-op'].map(x => '<th style="text-align:left;padding:0.35rem;border-bottom:2px solid #00838F">' + x + '</th>').join('') + '</tr>'
+            + lb.map((e, i) => {
+                const ok = (o, k) => o && k.every(x => o[x]);
+                const c = e.consent ? (e.consent.type === 'guardian' ? 'Parent/guardian' + (e.consent.guardianRel ? ' (' + esc(e.consent.guardianRel) + ')' : '') : 'Patient') : '-';
+                return '<tr>' + [i + 1, fmtDate(e.date) || '-', esc(e.patientId || '-'), esc(e.age || '-'), esc(e.patientType || e.patient || '-'), esc(e.product || '-'),
+                  esc(e.rxName || '-'), esc(e.supervisorName || e.supervisor || '-'), c,
+                  ok(e.safetyChecks, ['asthma', 'allergy', 'ulcer']) ? '✓' : '✗', ok(e.postOpGiven, ['rinse', 'food', 'brush']) ? '✓' : '✗']
+                  .map(x => '<td style="padding:0.35rem;border-bottom:1px solid #e5e7eb;vertical-align:top">' + x + '</td>').join('') + '</tr>';
+              }).join('') + '</table></div>';
+        } else {
+          h += '<p style="color:var(--ink-light);font-size:0.85rem;margin-top:1rem">The logbook was not saved with this version (submitted before records were kept).</p>';
+        }
+        [1, 2].forEach(i => {
+          const t = sub['caseStudy' + i] || '';
+          h += '<h4 style="margin:1rem 0 0.4rem">Case study ' + i + '</h4><div style="font-size:0.8rem;color:var(--ink-light);margin-bottom:0.3rem">' + countWords(t) + ' words</div>' + textBlock(t);
+        });
+      } else if (type === 'reflection') {
+        h += '<h4 style="margin:1rem 0 0.4rem">Reflective account</h4><div style="font-size:0.8rem;color:var(--ink-light);margin-bottom:0.3rem">' + countWords(sub.text) + ' words</div>' + textBlock(sub.text);
+      }
+      if (sub.fileUrl) h += '<div style="margin-top:0.75rem">' + sub.fileUrl.split(', ').map((u, i) => '<a href="' + esc(u) + '" target="_blank" class="btn btn-outline btn-sm" style="margin-right:0.4rem">📥 File ' + (i + 1) + '</a>').join('') + '</div>';
+      return h;
+    }
+    function historyListHtml(type, opts = {}) {
+      const hist = learner[type + 'SubmissionHistory'] || [];
+      if (!hist.length) return opts.emptyText ? '<p style="color:var(--ink-light);font-size:0.9rem">' + opts.emptyText + '</p>' : '';
+      const rows = hist.map((sub, idx) => {
+        const [label, fg, bg] = versionStatus(type, idx);
+        const kind = sub.isAmendment ? '<span style="background:#FEF3C7;color:#92400E;border-radius:999px;padding:0.1rem 0.55rem;font-size:0.74rem;font-weight:700">Amendment</span>'
+                                     : '<span style="background:#E0F7FA;color:#006064;border-radius:999px;padding:0.1rem 0.55rem;font-size:0.74rem;font-weight:700">Initial</span>';
+        return '<div style="padding:0.7rem 1rem;background:#fff;border:1px solid #ddd;border-radius:4px;display:flex;flex-wrap:wrap;gap:0.6rem;align-items:center">'
+          + '<strong>Version ' + (idx + 1) + '</strong>' + kind
+          + '<span style="color:var(--ink-light);font-size:0.88rem">' + (fmtDate(sub.submittedAt) || 'Date not recorded') + '</span>'
+          + '<span style="background:' + bg + ';color:' + fg + ';border-radius:999px;padding:0.1rem 0.55rem;font-size:0.74rem;font-weight:700">' + label + '</span>'
+          + '<button class="btn btn-outline btn-sm" style="margin-left:auto" onclick="viewSubmission(\'' + type + '\',' + idx + ')">View</button></div>';
+      }).reverse().join('');
+      const inner = '<div style="display:flex;flex-direction:column;gap:0.5rem">' + rows + '</div>';
+      return opts.bare ? inner : '<div class="content-card" style="margin-top:1.5rem"><h2 style="margin-bottom:1rem">Submission history</h2>' + inner + '</div>';
+    }
+    function previousVersionHtml(type) {
+      const hist = learner[type + 'SubmissionHistory'] || [];
+      if (!learner[type + 'AmendmentsRequested'] || !hist.length) return '';
+      const last = hist.length - 1;
+      return '<div class="content-card" style="background:#F0F9FF;border-left:4px solid #0084D4">'
+        + '<h3 style="margin-bottom:0.5rem;color:#0084D4">📋 Your previous submission</h3>'
+        + '<p style="font-size:0.9rem;margin-bottom:0.75rem">Version ' + (last + 1) + ', submitted ' + (fmtDate(hist[last].submittedAt) || '') + '. Read the feedback, make your changes below, then resubmit. Your previous version is kept.</p>'
+        + '<button class="btn btn-outline btn-sm" onclick="viewSubmission(\'' + type + '\',' + last + ')">Read previous version and feedback</button></div>';
+    }
+    window.viewSubmission = (type, idx) => {
+      const hist = learner[type + 'SubmissionHistory'] || [];
+      const sub = hist[idx]; if (!sub) return;
+      const [label, fg, bg] = versionStatus(type, idx);
+      const fb = versionFeedback(type, idx);
+      let ov = document.getElementById('versionOverlay');
+      if (!ov) { ov = document.createElement('div'); ov.id = 'versionOverlay'; document.body.appendChild(ov); }
+      ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:1000;display:flex;align-items:flex-start;justify-content:center;padding:2rem 1rem;overflow-y:auto';
+      ov.onclick = (e) => { if (e.target === ov) ov.remove(); };
+      ov.innerHTML = '<div style="background:#fff;border-radius:10px;max-width:900px;width:100%;padding:1.5rem">'
+        + '<div style="display:flex;justify-content:space-between;align-items:center;gap:1rem;margin-bottom:0.5rem"><h2 style="margin:0">' + TYPE_LABELS[type] + ' - Version ' + (idx + 1) + '</h2>'
+        + '<button onclick="document.getElementById(\'versionOverlay\').remove()" style="background:none;border:none;font-size:1.6rem;cursor:pointer" aria-label="Close">×</button></div>'
+        + '<div style="display:flex;gap:0.6rem;flex-wrap:wrap;align-items:center;font-size:0.88rem;color:var(--ink-light)">' + (sub.isAmendment ? 'Amendment' : 'Initial submission') + ' · submitted ' + (fmtDate(sub.submittedAt) || 'date not recorded')
+        + ' <span style="background:' + bg + ';color:' + fg + ';border-radius:999px;padding:0.1rem 0.55rem;font-size:0.74rem;font-weight:700">' + label + '</span></div>'
+        + (fb ? '<div class="callout" style="margin-top:1rem"><div class="callout-label">Assessor feedback on this version</div><div style="white-space:pre-wrap">' + esc(fb) + '</div></div>' : '')
+        + versionContentHtml(type, sub) + '</div>';
+    };
+
     onAuthStateChanged(auth, async (user) => {
       if (!user) { window.location.href = 'login.html'; return; }
       uid = user.uid;
@@ -289,36 +394,8 @@ return '<div class="content-card" style="cursor:' + (allPassed?'pointer':'defaul
       const writtenPrevious = writtenHistory.length > 0 ? writtenHistory[writtenHistory.length - 1] : null;
       const isEditable = !learner.writtenPassed && (!learner.writtenSubmitted || learner.writtenAmendmentsRequested);
 
-      let writtenPrevHtml = '';
-      if (learner.writtenAmendmentsRequested && writtenPrevious) {
-        writtenPrevHtml = '<div class="content-card" style="background:#F0F9FF;border-left:4px solid #0084D4">'
-          + '<h3 style="margin-bottom:0.75rem;color:#0084D4">📋 Your previous submission</h3>'
-          + '<p style="font-size:0.9rem;color:var(--ink-light);margin-bottom:1rem">Review your last submission to help with amendments:</p>'
-          + '<div style="display:flex;flex-direction:column;gap:0.5rem">'
-          + (writtenPrevious.submittedAt ? '<div><strong>Submitted:</strong> ' + new Date(writtenPrevious.submittedAt).toLocaleString('en-GB') + '</div>' : '')
-          + (writtenPrevious.writtenTask1 ? '<div style="padding:0.75rem;background:#fff;border-radius:4px;border:1px solid #ddd;max-height:200px;overflow-y:auto;font-size:0.85rem"><strong>Task 1 (previous):</strong><br/>' + writtenPrevious.writtenTask1.substring(0, 300) + (writtenPrevious.writtenTask1.length > 300 ? '...' : '') + '</div>' : '')
-          + (writtenPrevious.writtenTask2 ? '<div style="padding:0.75rem;background:#fff;border-radius:4px;border:1px solid #ddd;max-height:200px;overflow-y:auto;font-size:0.85rem"><strong>Task 2 (previous):</strong><br/>' + writtenPrevious.writtenTask2.substring(0, 300) + (writtenPrevious.writtenTask2.length > 300 ? '...' : '') + '</div>' : '')
-          + (writtenPrevious.writtenTask3 ? '<div style="padding:0.75rem;background:#fff;border-radius:4px;border:1px solid #ddd;max-height:200px;overflow-y:auto;font-size:0.85rem"><strong>Task 3 (previous):</strong><br/>' + writtenPrevious.writtenTask3.substring(0, 300) + (writtenPrevious.writtenTask3.length > 300 ? '...' : '') + '</div>' : '')
-          + '</div></div>';
-      }
-
-      let writtenHistoryHtml = '';
-      if (writtenHistory.length > 0 && learner.writtenSubmitted) {
-        writtenHistoryHtml = '<div class="content-card" style="margin-top:1.5rem;background:#F9F9F9">'
-          + '<h4 style="margin-bottom:1rem;font-size:0.95rem;color:var(--ink-mid)">📝 Submission history</h4>'
-          + '<div style="display:flex;flex-direction:column;gap:0.75rem">'
-          + writtenHistory.map((sub, idx) => {
-              const date = new Date(sub.submittedAt).toLocaleString('en-GB');
-              const isAmendment = sub.isAmendment ? ' (Amendment)' : ' (Initial)';
-              return '<div style="padding:0.75rem;background:#fff;border:1px solid #ddd;border-radius:4px;font-size:0.9rem">'
-                + '<div><strong>Version ' + (idx+1) + isAmendment + '</strong> • ' + date + '</div>'
-                + (sub.writtenTask1 ? '<div style="margin-top:0.5rem;font-size:0.85rem;color:var(--ink-light)">Task 1: ' + (sub.writtenTask1.length || 0) + ' characters · ' + Math.ceil((sub.writtenTask1.match(/\b\w+\b/g) || []).length) + ' words</div>' : '')
-                + (sub.writtenTask2 ? '<div style="margin-top:0.3rem;font-size:0.85rem;color:var(--ink-light)">Task 2: ' + (sub.writtenTask2.length || 0) + ' characters · ' + Math.ceil((sub.writtenTask2.match(/\b\w+\b/g) || []).length) + ' words</div>' : '')
-                + (sub.writtenTask3 ? '<div style="margin-top:0.3rem;font-size:0.85rem;color:var(--ink-light)">Task 3: ' + (sub.writtenTask3.length || 0) + ' characters · ' + Math.ceil((sub.writtenTask3.match(/\b\w+\b/g) || []).length) + ' words</div>' : '')
-                + '</div>';
-            }).join('')
-          + '</div></div>';
-      }
+      const writtenPrevHtml = previousVersionHtml('written');
+      const writtenHistoryHtml = historyListHtml('written');
 
       let tasksFormHtml = '';
       if (isEditable) {
@@ -347,7 +424,7 @@ return '<div class="content-card" style="cursor:' + (allPassed?'pointer':'defaul
           const taskText = learner['writtenTask' + i] || '';
           const wordCount = (taskText.match(/\b\w+\b/g) || []).length;
           tasksFormHtml += '<div style="margin-bottom:1.5rem"><strong>Task ' + i + ':</strong><div style="font-size:0.85rem;color:var(--ink-light);margin-bottom:0.5rem">' + wordCount + ' words</div>'
-            + '<div style="background:#fff;border:1px solid #ddd;padding:1rem;border-radius:4px;line-height:1.6;max-height:300px;overflow-y:auto">' + taskText + '</div></div>';
+            + '<div style="background:#fff;border:1px solid #ddd;padding:1rem;border-radius:4px;line-height:1.6;max-height:300px;overflow-y:auto;white-space:pre-wrap">' + esc(taskText) + '</div></div>';
         }
         tasksFormHtml += '</div>';
       }
@@ -365,7 +442,7 @@ return '<div class="content-card" style="cursor:' + (allPassed?'pointer':'defaul
         + '</div>'
         + tasksFormHtml
         + writtenHistoryHtml
-        + (learner.writtenFeedback ? '<div class="callout" style="margin-top:1.5rem"><div class="callout-label">Assessor feedback</div><p>' + learner.writtenFeedback + '</p></div>' : '')
+        + (learner.writtenFeedback ? '<div class="callout" style="margin-top:1.5rem"><div class="callout-label">Assessor feedback</div><p style="white-space:pre-wrap">' + esc(learner.writtenFeedback) + '</p></div>' : '')
         + '</div>';
     }
 
@@ -374,49 +451,87 @@ return '<div class="content-card" style="cursor:' + (allPassed?'pointer':'defaul
       const practicalHistory = learner.practicalSubmissionHistory || [];
       const previousSubmission = practicalHistory.length > 0 ? practicalHistory[practicalHistory.length - 1] : null;
 
-      let previousSubmissionHtml = '';
-      if (learner.practicalAmendmentsRequested && previousSubmission) {
-        previousSubmissionHtml = '<div class="content-card" style="background:#F0F9FF;border-left:4px solid #0084D4">'
-          + '<h3 style="margin-bottom:0.75rem;color:#0084D4">📋 Your previous submission</h3>'
-          + '<p style="font-size:0.9rem;color:var(--ink-light);margin-bottom:1rem">Review your last submission to help with amendments:</p>'
-          + '<div style="display:flex;flex-direction:column;gap:0.5rem">'
-          + (previousSubmission.submittedAt ? '<div><strong>Submitted:</strong> ' + new Date(previousSubmission.submittedAt).toLocaleString('en-GB') + '</div>' : '')
-          + (previousSubmission.fileUrl ? previousSubmission.fileUrl.split(', ').map((url, i) => '<a href="' + url + '" target="_blank" class="btn btn-outline btn-sm" style="display:inline-block">📥 Download submission ' + (i+1) + '</a>').join(' ') : '')
-          + '</div></div>';
-      }
-
-      let submissionHistoryHtml = '';
-      if (practicalHistory.length > 0 && learner.practicalSubmitted) {
-        submissionHistoryHtml = '<div class="content-card" style="margin-top:1.5rem;background:#F9F9F9">'
-          + '<h4 style="margin-bottom:1rem;font-size:0.95rem;color:var(--ink-mid)">📝 Submission history</h4>'
-          + '<div style="display:flex;flex-direction:column;gap:0.75rem">'
-          + practicalHistory.map((sub, idx) => {
-              const date = new Date(sub.submittedAt).toLocaleString('en-GB');
-              const isAmendment = sub.isAmendment ? ' (Amendment)' : ' (Initial)';
-              return '<div style="padding:0.75rem;background:#fff;border:1px solid #ddd;border-radius:4px;font-size:0.9rem">'
-                + '<div><strong>Version ' + (idx+1) + isAmendment + '</strong> • ' + date + '</div>'
-                + (sub.fileUrl ? '<div style="margin-top:0.5rem">' + sub.fileUrl.split(', ').map((url, i) => '<a href="' + url + '" target="_blank" class="btn btn-outline btn-xs" style="display:inline-block;padding:0.3rem 0.6rem;font-size:0.8rem">📥 File ' + (i+1) + '</a>').join(' ') + '</div>' : '')
-                + '</div>';
-            }).join('')
-          + '</div></div>';
-      }
+      const previousSubmissionHtml = previousVersionHtml('practical');
+      const submissionHistoryHtml = historyListHtml('practical');
 
       const isEditable = !learner.practicalPassed && (!learner.practicalSubmitted || learner.practicalAmendmentsRequested);
-      const entriesHtml = entries.map((e, i) => '<div style="padding:1rem;background:#fff;border:1px solid #ddd;border-radius:4px;margin-bottom:0.75rem">'
-        + '<div style="display:flex;justify-content:space-between;align-items:start;gap:1rem">'
-        + '<div style="flex:1"><strong>Entry ' + (i+1) + '</strong><div style="font-size:0.9rem;color:var(--ink-light);margin-top:0.25rem">' + (e.date || 'No date') + ' · Supervisor: ' + (e.supervisor || 'Not recorded') + '</div></div>'
-        + (isEditable ? '<button onclick="editLogbookEntry(' + i + ')" style="background:none;border:none;color:#0084D4;cursor:pointer;padding:0.25rem;font-size:0.9rem">✏️ Edit</button><button onclick="deleteLogbookEntry(' + i + ')" style="background:none;border:none;color:#d32f2f;cursor:pointer;padding:0.25rem;font-size:0.9rem">🗑 Delete</button>' : '')
-        + '</div></div>').join('');
+      const editingIdx = (isEditable && window.editingEntryIndex !== undefined && entries[window.editingEntryIndex]) ? window.editingEntryIndex : undefined;
+      const tick = (ok) => ok ? '<span style="color:#1A7F4B;font-weight:700">✓ All</span>' : '<span style="color:#D97706;font-weight:700">Incomplete</span>';
+      const th = 'style="text-align:left;padding:0.5rem;background:#00838F;color:#fff;font-size:0.72rem;letter-spacing:0.03em;text-transform:uppercase;white-space:nowrap"';
+      const td = 'style="padding:0.5rem;border-bottom:1px solid #e5e7eb;font-size:0.85rem;vertical-align:top"';
+      const rowsHtml = entries.map((e, i) => {
+        const safeOk = e.safetyChecks && e.safetyChecks.asthma && e.safetyChecks.allergy && e.safetyChecks.ulcer;
+        const poOk = e.postOpGiven && e.postOpGiven.rinse && e.postOpGiven.food && e.postOpGiven.brush;
+        const consent = e.consent ? (e.consent.type === 'guardian' ? 'Parent/guardian' + (e.consent.guardianRel ? ' (' + esc(e.consent.guardianRel) + ')' : '') : 'Patient') : '-';
+        const supName = e.supervisorName || e.supervisor || '-';
+        return '<tr' + (i === editingIdx ? ' style="background:#FFF8E1"' : '') + '>'
+          + '<td ' + td + '>' + (i+1) + '</td>'
+          + '<td ' + td + '>' + esc(e.date ? new Date(e.date).toLocaleDateString('en-GB') : '-') + '</td>'
+          + '<td ' + td + '>' + esc(e.patientId || '-') + '</td>'
+          + '<td ' + td + '>' + esc(e.age || '-') + '</td>'
+          + '<td ' + td + '>' + esc(e.patientType || e.patient || '-') + '</td>'
+          + '<td ' + td + '>' + esc(e.product || '-') + '</td>'
+          + '<td ' + td + '>' + esc(e.rxName || '-') + (e.rxGdc ? '<br><span style="color:var(--ink-light);font-size:0.78rem">GDC ' + esc(e.rxGdc) + '</span>' : '') + '</td>'
+          + '<td ' + td + '>' + esc(supName) + (e.supervisorGdc ? '<br><span style="color:var(--ink-light);font-size:0.78rem">GDC ' + esc(e.supervisorGdc) + '</span>' : '') + '</td>'
+          + '<td ' + td + '>' + consent + '</td>'
+          + '<td ' + td + '>' + tick(safeOk) + '</td>'
+          + '<td ' + td + '>' + tick(poOk) + '</td>'
+          + (isEditable ? '<td ' + td + ' ><button onclick="editLogbookEntry(' + i + ')" style="background:none;border:none;color:#0084D4;cursor:pointer;padding:0.1rem;font-size:0.85rem;white-space:nowrap">✏️ Edit</button><br><button onclick="deleteLogbookEntry(' + i + ')" style="background:none;border:none;color:#d32f2f;cursor:pointer;padding:0.1rem;font-size:0.85rem;white-space:nowrap">🗑 Delete</button></td>' : '')
+          + '</tr>';
+      }).join('');
+      const entriesHtml = '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;min-width:900px">'
+        + '<thead><tr><th ' + th + '>#</th><th ' + th + '>Date</th><th ' + th + '>Patient ID</th><th ' + th + '>Age</th><th ' + th + '>Group</th><th ' + th + '>Product</th><th ' + th + '>Prescribed by</th><th ' + th + '>Supervisor</th><th ' + th + '>Consent</th><th ' + th + '>Safety checks</th><th ' + th + '>Post-op advice</th>' + (isEditable ? '<th ' + th + '></th>' : '') + '</tr></thead>'
+        + '<tbody>' + rowsHtml + '</tbody></table></div>';
 
       let logbookFormHtml = '';
-      if (isEditable && entries.length < 10) {
-        logbookFormHtml = '<div class="content-card" style="margin-bottom:1.25rem;background:#F0F9FF;border-left:4px solid #0084D4">'
-          + '<h3 style="margin-bottom:1rem">➕ Add Logbook Entry</h3>'
-          + '<div class="form-group"><label for="entryDate">Date of application *</label><input type="date" id="entryDate"/></div>'
-          + '<div class="form-group"><label for="entrySupervisor">Supervising clinician name *</label><input type="text" id="entrySupervisor" placeholder="e.g. Dr Jane Smith"/></div>'
-          + '<div class="form-group"><label for="entryPatient">Patient age group *</label><select id="entryPatient" style="width:100%;padding:0.5rem;border:1px solid #ddd;border-radius:4px"><option value="">Select...</option><option value="Child (under 18)">Child (under 18)</option><option value="Adult (18-65)">Adult (18-65)</option><option value="Older adult (65+)">Older adult (65+)</option></select></div>'
-          + '<div class="form-group"><label for="entryNotes">Application notes</label><textarea id="entryNotes" placeholder="Brief notes about the application" style="min-height:80px;width:100%;padding:0.5rem;border:1px solid #ddd;border-radius:4px"></textarea></div>'
-          + '<button class="btn btn-primary" onclick="addLogbookEntry()">Add Entry</button>'
+      if (isEditable && (entries.length < 10 || editingIdx !== undefined)) {
+        const e = editingIdx !== undefined ? entries[editingIdx] : {};
+        const sc = e.safetyChecks || {}, po = e.postOpGiven || {}, cn = e.consent || {};
+        const approvedSups = (learner.supervisors || []).filter(s => s.approved);
+        const curSupGdc = e.supervisorGdc || '';
+        const supOptions = '<option value="">Select supervisor...</option>' + approvedSups.map((s, i) => '<option value="' + i + '"' + (curSupGdc && s.gdc === curSupGdc ? ' selected' : '') + '>' + esc(s.name) + ' (GDC ' + esc(s.gdc) + ')</option>').join('');
+        const groups = ['Child (under 16)', 'Young person (16-17)', 'Adult (18-64)', 'Older adult (65+)'];
+        const curGroup = e.patientType || e.patient;
+        if (curGroup && !groups.includes(curGroup)) groups.push(curGroup);
+        const groupOptions = '<option value="">Select...</option>' + groups.map(g => '<option' + ((e.patientType || e.patient) === g ? ' selected' : '') + '>' + g + '</option>').join('');
+        const chk = (id, on, label) => '<label style="display:flex;gap:0.5rem;align-items:flex-start;font-size:0.88rem;margin-bottom:0.4rem;font-weight:400"><input type="checkbox" id="' + id + '"' + (on ? ' checked' : '') + ' style="margin-top:0.2rem"/> <span>' + label + '</span></label>';
+        const row = 'style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0 1rem"';
+        logbookFormHtml = '<div class="content-card" id="logbookForm" style="margin-bottom:1.25rem;background:#F0F9FF;border-left:4px solid #0084D4">'
+          + '<h3 style="margin-bottom:1rem">' + (editingIdx !== undefined ? '✏️ Edit entry ' + (editingIdx+1) : '➕ Add logbook entry ' + (entries.length+1) + ' of 10') + '</h3>'
+          + '<h4 style="font-size:0.9rem;margin-bottom:0.5rem">Patient</h4>'
+          + '<div ' + row + '>'
+          + '<div class="form-group"><label for="entryDate">Date of application *</label><input type="date" id="entryDate" value="' + esc(e.date) + '"/></div>'
+          + '<div class="form-group"><label for="entryPatientId">Patient ID * <span style="font-weight:400;color:var(--ink-light)">(initials or practice code, not full name)</span></label><input type="text" id="entryPatientId" maxlength="20" placeholder="e.g. J.S. or 10452" value="' + esc(e.patientId) + '"/></div>'
+          + '<div class="form-group"><label for="entryAge">Age *</label><input type="number" id="entryAge" min="0" max="120" value="' + esc(e.age) + '"/></div>'
+          + '<div class="form-group"><label for="entryGroup">Patient group *</label><select id="entryGroup" style="width:100%;padding:0.5rem;border:1px solid #ddd;border-radius:4px">' + groupOptions + '</select></div>'
+          + '</div>'
+          + '<h4 style="font-size:0.9rem;margin:0.5rem 0">Product and prescription</h4>'
+          + '<div ' + row + '>'
+          + '<div class="form-group"><label for="entryProduct">Product used *</label><input type="text" id="entryProduct" list="productList" placeholder="e.g. Duraphat 22,600 ppm" value="' + esc(e.product) + '"/><datalist id="productList"><option value="Duraphat 22,600 ppm"><option value="Profluorid Varnish"><option value="Enamelast"><option value="Clinpro White Varnish"></datalist></div>'
+          + '<div class="form-group"><label for="entryRxName">Prescribed by *</label><input type="text" id="entryRxName" placeholder="e.g. Dr Jane Smith" value="' + esc(e.rxName) + '"/></div>'
+          + '<div class="form-group"><label for="entryRxGdc">Prescriber GDC number *</label><input type="text" id="entryRxGdc" value="' + esc(e.rxGdc) + '"/></div>'
+          + '<div class="form-group"><label for="entryRxDate">Date of prescription *</label><input type="date" id="entryRxDate" value="' + esc(e.rxDate) + '"/></div>'
+          + '</div>'
+          + '<h4 style="font-size:0.9rem;margin:0.5rem 0">Supervision and consent</h4>'
+          + '<div ' + row + '>'
+          + '<div class="form-group"><label for="entrySupervisor">Supervising clinician (present) *</label><select id="entrySupervisor" style="width:100%;padding:0.5rem;border:1px solid #ddd;border-radius:4px">' + supOptions + '</select></div>'
+          + '<div class="form-group"><label for="entryConsentType">Valid consent given by *</label><select id="entryConsentType" onchange="document.getElementById(\'guardianRelWrap\').style.display=this.value===\'guardian\'?\'block\':\'none\'" style="width:100%;padding:0.5rem;border:1px solid #ddd;border-radius:4px"><option value="">Select...</option><option value="self"' + ((cn.type === 'self' || cn.type === 'patient') ? ' selected' : '') + '>Patient (self)</option><option value="guardian"' + (cn.type === 'guardian' ? ' selected' : '') + '>Parent / guardian</option></select></div>'
+          + '<div class="form-group" id="guardianRelWrap" style="display:' + (cn.type === 'guardian' ? 'block' : 'none') + '"><label for="entryGuardianRel">Relationship to patient *</label><input type="text" id="entryGuardianRel" placeholder="e.g. Mother" value="' + esc(cn.guardianRel) + '"/></div>'
+          + '</div>'
+          + '<div ' + row + '>'
+          + '<div><h4 style="font-size:0.9rem;margin:0.5rem 0">Safety checks completed *</h4>'
+          + chk('scAsthma', sc.asthma, 'Medical history checked, including asthma')
+          + chk('scAllergy', sc.allergy, 'Allergies checked, including colophony (rosin)')
+          + chk('scUlcer', sc.ulcer, 'Mouth checked for ulceration / ulcerative gingivitis or stomatitis')
+          + '</div>'
+          + '<div><h4 style="font-size:0.9rem;margin:0.5rem 0">Post-operative advice given *</h4>'
+          + chk('poRinse', po.rinse, 'Do not rinse straight after application')
+          + chk('poFood', po.food, 'Eating and drinking advice in line with product guidance')
+          + chk('poBrush', po.brush, 'Toothbrushing advice in line with product guidance')
+          + '</div></div>'
+          + '<div class="form-group" style="margin-top:0.5rem"><label for="entryNotes">Notes</label><textarea id="entryNotes" placeholder="Anything relevant about this application" style="min-height:70px;width:100%;padding:0.5rem;border:1px solid #ddd;border-radius:4px">' + esc(e.notes) + '</textarea></div>'
+          + '<div style="display:flex;gap:0.75rem;flex-wrap:wrap"><button class="btn btn-primary" onclick="addLogbookEntry()">' + (editingIdx !== undefined ? 'Save changes' : 'Add entry') + '</button>'
+          + (editingIdx !== undefined ? '<button class="btn btn-outline" onclick="cancelLogbookEdit()">Cancel</button>' : '') + '</div>'
           + '</div>';
       }
 
@@ -447,7 +562,7 @@ return '<div class="content-card" style="cursor:' + (allPassed?'pointer':'defaul
           const caseText = learner['caseStudy' + i] || '';
           const wordCount = (caseText.match(/\b\w+\b/g) || []).length;
           caseStudiesFormHtml += (caseText
-            ? '<div style="margin-bottom:1rem;padding:0.75rem;background:#fff;border:1px solid #ddd;border-radius:4px;font-size:0.9rem"><strong>Case Study ' + i + ':</strong> <span style="color:var(--ink-light)">' + wordCount + ' words</span><div style="margin-top:0.5rem;line-height:1.6">' + caseText.substring(0, 500) + (caseText.length > 500 ? '...' : '') + '</div></div>'
+            ? '<div style="margin-bottom:1rem;padding:0.75rem;background:#fff;border:1px solid #ddd;border-radius:4px;font-size:0.9rem"><strong>Case Study ' + i + ':</strong> <span style="color:var(--ink-light)">' + wordCount + ' words</span><div style="margin-top:0.5rem;line-height:1.6;white-space:pre-wrap">' + esc(caseText) + '</div></div>'
             : '<div style="margin-bottom:1rem;padding:0.75rem;background:#f9f9f9;border:1px solid #ddd;border-radius:4px;color:var(--ink-light);font-size:0.9rem">Case Study ' + i + ': Not completed</div>');
         }
         caseStudiesFormHtml += '</div>';
@@ -459,57 +574,40 @@ return '<div class="content-card" style="cursor:' + (allPassed?'pointer':'defaul
         + (learner.practicalPassed ? '<div class="submission-status status-submitted" style="background:#E8F7EE;color:#1A7F4B;border-color:rgba(26,127,75,0.2)"><span>✅</span> Practical portfolio passed! Well done.</div>' : learner.practicalAmendmentsRequested ? '<div class="submission-status" style="background:#FEF3C7;color:#92400E;border-color:#FCD34D"><span>✏️</span> Amendments required - please review the feedback and resubmit. You can edit your entries below.</div>' : learner.practicalSubmitted ? '<div class="submission-status status-submitted"><span>📬</span> Practical portfolio submitted - your assessor will review and provide feedback.</div>' : '')
         + previousSubmissionHtml
         + logbookFormHtml
-        + '<div class="content-card" style="margin-bottom:1.25rem"><h2>Clinical Logbook - ' + entries.length + '/10 entries</h2><p style="margin-bottom:1rem">Log each supervised fluoride varnish application. Each entry must include the date and supervising clinician name.</p>'
+        + '<div class="content-card" style="margin-bottom:1.25rem"><h2>Clinical Logbook - ' + entries.length + '/10 entries</h2><p style="margin-bottom:1rem">Log each supervised fluoride varnish application. Every field marked * must be completed. Use initials or a practice code for the patient, never their full name.</p>'
         + (entries.length > 0 ? entriesHtml : '<p style="color:var(--ink-light);font-style:italic">No entries yet. Add your first entry above.</p>')
         + '</div>'
+        + '<div class="content-card" id="signoffPanel" style="margin-bottom:1.25rem"><h2>Supervisor sign-off</h2><p style="color:var(--ink-light)">Loading...</p></div>'
         + caseStudiesFormHtml
-        + (!learner.practicalSubmitted || learner.practicalAmendmentsRequested ? '<div class="content-card"><h2>Submit your practical portfolio</h2><p style="margin-bottom:1rem">Make sure you have completed all 10 logbook entries and 2 case studies above, then click Submit.</p><div style="display:flex;gap:0.75rem;flex-wrap:wrap"><button class="btn btn-outline btn-sm" onclick="savePracticalDrafts()">💾 Save all</button><button class="btn btn-primary" id="practicalSubmitBtn" onclick="submitWork(\'practical\')">' + (learner.practicalAmendmentsRequested ? 'Resubmit amendments' : 'Submit practical portfolio') + '</button></div></div>' + submissionHistoryHtml : submissionHistoryHtml)
-        + (learner.practicalFeedback ? '<div class="callout" style="margin-top:1rem"><div class="callout-label">Assessor feedback</div><p>' + learner.practicalFeedback + '</p></div>' : '');
+        + (!learner.practicalSubmitted || learner.practicalAmendmentsRequested ? '<div class="content-card"><h2>Submit your practical portfolio</h2><p style="margin-bottom:1rem">Make sure you have completed all 10 logbook entries and 2 case studies above, then click Submit.</p><div style="display:flex;gap:0.75rem;flex-wrap:wrap"><button class="btn btn-outline btn-sm" onclick="savePracticalDrafts()">💾 Save all</button><button class="btn btn-primary" id="practicalSubmitBtn" onclick="submitWork(\'practical\')">' + (learner.practicalAmendmentsRequested ? 'Resubmit amendments' : 'Submit practical portfolio') + '</button></div></div>' : '')
+        + (learner.practicalFeedback ? '<div class="callout" style="margin-top:1rem"><div class="callout-label">Assessor feedback</div><p style="white-space:pre-wrap">' + esc(learner.practicalFeedback) + '</p></div>' : '')
+        + submissionHistoryHtml;
       setupUploadZone('practicalUpload', 'practicalFile');
+      renderSignoffPanel();
     }
 
     function renderReflection(el) {
       const reflectionHistory = learner.reflectionSubmissionHistory || [];
       const reflectionPrevious = reflectionHistory.length > 0 ? reflectionHistory[reflectionHistory.length - 1] : null;
 
-      let reflectionPrevHtml = '';
-      if (learner.reflectionAmendmentsRequested && reflectionPrevious) {
-        reflectionPrevHtml = '<div class="content-card" style="background:#F0F9FF;border-left:4px solid #0084D4">'
-          + '<h3 style="margin-bottom:0.75rem;color:#0084D4">📋 Your previous submission</h3>'
-          + '<p style="font-size:0.9rem;color:var(--ink-light);margin-bottom:1rem">Review your last submission to help with amendments:</p>'
-          + '<div style="display:flex;flex-direction:column;gap:0.5rem">'
-          + (reflectionPrevious.submittedAt ? '<div><strong>Submitted:</strong> ' + new Date(reflectionPrevious.submittedAt).toLocaleString('en-GB') + '</div>' : '')
-          + (reflectionPrevious.text ? '<div style="background:#fff;padding:1rem;border-radius:4px;border:1px solid #ddd;max-height:300px;overflow-y:auto">' + reflectionPrevious.text + '</div>' : '')
-          + (reflectionPrevious.fileUrl ? '<div>' + reflectionPrevious.fileUrl.split(', ').map((url, i) => '<a href="' + url + '" target="_blank" class="btn btn-outline btn-sm" style="display:inline-block">📥 Download submission ' + (i+1) + '</a>').join(' ') + '</div>' : '')
-          + '</div></div>';
-      }
-
-      let reflectionHistoryHtml = '';
-      if (reflectionHistory.length > 0 && learner.reflectionSubmitted) {
-        reflectionHistoryHtml = '<div class="content-card" style="margin-top:1.5rem;background:#F9F9F9">'
-          + '<h4 style="margin-bottom:1rem;font-size:0.95rem;color:var(--ink-mid)">📝 Submission history</h4>'
-          + '<div style="display:flex;flex-direction:column;gap:0.75rem">'
-          + reflectionHistory.map((sub, idx) => {
-              const date = new Date(sub.submittedAt).toLocaleString('en-GB');
-              const isAmendment = sub.isAmendment ? ' (Amendment)' : ' (Initial)';
-              return '<div style="padding:0.75rem;background:#fff;border:1px solid #ddd;border-radius:4px;font-size:0.9rem">'
-                + '<div><strong>Version ' + (idx+1) + isAmendment + '</strong> • ' + date + '</div>'
-                + (sub.text ? '<div style="margin-top:0.5rem;max-height:150px;overflow-y:auto;font-size:0.85rem;color:var(--ink-light);background:#fafafa;padding:0.5rem;border-radius:3px">' + sub.text.substring(0, 200) + (sub.text.length > 200 ? '...' : '') + '</div>' : '')
-                + (sub.fileUrl ? '<div style="margin-top:0.5rem">' + sub.fileUrl.split(', ').map((url, i) => '<a href="' + url + '" target="_blank" class="btn btn-outline btn-xs" style="display:inline-block;padding:0.3rem 0.6rem;font-size:0.8rem">📥 File ' + (i+1) + '</a>').join(' ') + '</div>' : '')
-                + '</div>';
-            }).join('')
-          + '</div></div>';
-      }
+      const reflectionPrevHtml = previousVersionHtml('reflection');
+      const reflectionHistoryHtml = historyListHtml('reflection');
+      const reflDraft = learner.reflectionDraft || learner.reflectionText || '';
 
       el.innerHTML = '<div class="dash-header"><h1>End-of-Course Reflective Account</h1><p>300-500 words reflecting on your learning throughout this course.</p></div>'
         + (learner.reflectionPassed ? '<div class="submission-status status-submitted" style="background:#E8F7EE;color:#1A7F4B;border-color:rgba(26,127,75,0.2)"><span>✅</span> Reflective account passed! Well done.</div>' : learner.reflectionAmendmentsRequested ? '<div class="submission-status" style="background:#FEF3C7;color:#92400E;border-color:#FCD34D"><span>✏️</span> Amendments required - please review the feedback and resubmit.</div>' : learner.reflectionSubmitted ? '<div class="submission-status status-submitted"><span>📬</span> Reflective account submitted - your assessor will review and provide feedback.</div>' : '')
         + reflectionPrevHtml
         + '<div class="content-card"><h2>Reflective account</h2>'
         + '<div class="callout" style="margin-bottom:1.5rem"><div class="callout-label">Example structure</div><p>What I knew before starting · What the course taught me · How my practice has changed · Challenges I encountered · What I would do differently</p></div>'
-        + (!learner.reflectionSubmitted || learner.reflectionAmendmentsRequested ? '<div class="form-group"><label for="reflectionText">Your reflective account (300-500 words)</label><textarea id="reflectionText" style="min-height:280px" placeholder="Write your reflective account here, or upload a document below...">' + (learner.reflectionDraft||'') + '</textarea></div><div class="upload-zone" id="reflectionUpload" onclick="document.getElementById(\'reflectionFile\').click()"><div class="uz-icon">📎</div><h4>Or upload as a document</h4><p>PDF or Word</p></div><input type="file" id="reflectionFile" accept=".pdf,.doc,.docx" style="display:none" onchange="uploadSubmission(\'reflection\', this)"/><div id="reflectionFileList" class="upload-file-list"></div><div style="display:flex;gap:0.75rem;margin-top:1rem;flex-wrap:wrap"><button class="btn btn-outline btn-sm" onclick="saveReflectionDraft()">Save draft</button><button class="btn btn-primary" id="reflectionSubmitBtn" onclick="submitWork(\'reflection\')">' + (learner.reflectionAmendmentsRequested ? 'Resubmit amendments' : 'Submit reflective account') + '</button></div>' + reflectionHistoryHtml : '<div style="background:var(--off-white);border-radius:var(--radius);padding:1.25rem">' + (learner.reflectionText||'Submitted via document upload.') + '</div>' + reflectionHistoryHtml)
+        + (!learner.reflectionSubmitted || learner.reflectionAmendmentsRequested ? '<div class="form-group"><label for="reflectionText">Your reflective account (300-500 words)</label><textarea id="reflectionText" style="min-height:280px" placeholder="Write your reflective account here..." oninput="updateReflectionCount()">' + esc(reflDraft) + '</textarea><div id="reflectionCount" style="font-size:0.85rem;margin-top:0.4rem;color:var(--ink-light)">' + countWords(reflDraft) + ' words (300-500 needed)</div></div><div style="display:flex;gap:0.75rem;margin-top:1rem;flex-wrap:wrap"><button class="btn btn-outline btn-sm" onclick="saveReflectionDraft()">Save draft</button><button class="btn btn-primary" id="reflectionSubmitBtn" onclick="submitWork(\'reflection\')">' + (learner.reflectionAmendmentsRequested ? 'Resubmit amendments' : 'Submit reflective account') + '</button></div>' + reflectionHistoryHtml : '<div style="background:var(--off-white);border-radius:var(--radius);padding:1.25rem;white-space:pre-wrap">' + esc(learner.reflectionText || '') + '</div>' + reflectionHistoryHtml)
         + '</div>';
-      setupUploadZone('reflectionUpload', 'reflectionFile');
     }
+
+    window.updateReflectionCount = () => {
+      const n = countWords(document.getElementById('reflectionText')?.value);
+      const el = document.getElementById('reflectionCount');
+      if (el) { el.textContent = n + ' words (300-500 needed)'; el.style.color = n >= 300 && n <= 500 ? '#1A7F4B' : 'var(--ink-light)'; }
+    };
 
     const pendingFiles = {};
     function setupUploadZone(zoneId, inputId) {
@@ -537,6 +635,7 @@ return '<div class="content-card" style="cursor:' + (allPassed?'pointer':'defaul
         const updateData = {};
         updateData[type+'Submitted'] = true;
         updateData[type+'SubmittedAt'] = serverTimestamp();
+        updateData[type+'AwaitingReview'] = true;
 
         // Collect text fields for written tasks
         if (type === 'written') {
@@ -566,6 +665,15 @@ return '<div class="content-card" style="cursor:' + (allPassed?'pointer':'defaul
             if (btn) { btn.disabled = false; btn.textContent = 'Submit practical portfolio'; }
             return;
           }
+          const groups = signoffGroups();
+          const statuses = await fetchSignoffStatuses();
+          const unsigned = groups.filter(g => (statuses[g.gdc] || {}).state !== 'signed');
+          if (!groups.length || unsigned.length) {
+            showToast('Your supervisor' + (unsigned.length > 1 ? 's' : '') + ' must sign off your logbook first: ' + (unsigned.map(g => g.name).join(', ') || 'no supervisors found'), 'error');
+            if (btn) { btn.disabled = false; btn.textContent = learner.practicalAmendmentsRequested ? 'Resubmit amendments' : 'Submit practical portfolio'; }
+            return;
+          }
+          updateData.logbookSignoffs = groups.map(g => ({ supervisorGdc: g.gdc, supervisorName: g.name, token: statuses[g.gdc].token }));
           updateData.caseStudy1 = caseStudy1;
           updateData.caseStudy2 = caseStudy2;
           // Count completed case studies
@@ -573,8 +681,23 @@ return '<div class="content-card" style="cursor:' + (allPassed?'pointer':'defaul
           updateData.casestudyCount = casestudyCount;
         }
 
-        // Add to submission history (versioning)
-        const submissionHistory = learner[type+'SubmissionHistory'] || [];
+        if (type === 'reflection') {
+          const rt = document.getElementById('reflectionText')?.value?.trim() || '';
+          const n = countWords(rt);
+          if (n < 300 || n > 500) {
+            showToast('Your reflective account must be 300-500 words (currently ' + n + ').', 'error');
+            if (btn) { btn.disabled = false; btn.textContent = learner.reflectionAmendmentsRequested ? 'Resubmit amendments' : 'Submit reflective account'; }
+            return;
+          }
+        }
+
+        // Add to submission history (versioning). Keep the feedback with the version it was given on.
+        const submissionHistory = (learner[type+'SubmissionHistory'] || []).map(h => ({ ...h }));
+        const prev = submissionHistory[submissionHistory.length - 1];
+        if (prev && !prev.feedback && learner[type+'Feedback']) {
+          prev.feedback = learner[type+'Feedback'];
+          if (!prev.outcome) prev.outcome = learner[type+'AmendmentsRequested'] ? 'amendments' : 'feedback';
+        }
         const newHistoryEntry = {
           submittedAt: new Date().toISOString(),
           isAmendment: learner[type+'AmendmentsRequested'] || false
@@ -588,10 +711,11 @@ return '<div class="content-card" style="cursor:' + (allPassed?'pointer':'defaul
         } else if (type === 'practical') {
           newHistoryEntry.caseStudy1 = updateData.caseStudy1;
           newHistoryEntry.caseStudy2 = updateData.caseStudy2;
+          newHistoryEntry.logbookEntries = JSON.parse(JSON.stringify(learner.logbookEntries || []));
         } else if (type === 'reflection') {
           const text = document.getElementById('reflectionText')?.value;
-          newHistoryEntry.text = text;
-          updateData.reflectionText = text;
+          newHistoryEntry.text = (text || '').trim();
+          updateData.reflectionText = (text || '').trim();
         }
 
         submissionHistory.push(newHistoryEntry);
@@ -604,6 +728,7 @@ return '<div class="content-card" style="cursor:' + (allPassed?'pointer':'defaul
 
         await updateDoc(doc(db, 'learners', uid), updateData);
         learner[type+'Submitted'] = true;
+        learner[type+'AwaitingReview'] = true;
         learner[type+'SubmissionHistory'] = submissionHistory;
         if (type === 'written') {
           learner.writtenTask1 = updateData.writtenTask1;
@@ -613,6 +738,8 @@ return '<div class="content-card" style="cursor:' + (allPassed?'pointer':'defaul
           learner.caseStudy1 = updateData.caseStudy1;
           learner.caseStudy2 = updateData.caseStudy2;
           learner.casestudyCount = updateData.casestudyCount;
+        } else if (type === 'reflection') {
+          learner.reflectionText = updateData.reflectionText;
         }
         if (learner[type+'AmendmentsRequested']) learner[type+'AmendmentsRequested'] = false;
 
@@ -620,7 +747,9 @@ return '<div class="content-card" style="cursor:' + (allPassed?'pointer':'defaul
           emailjs.send(EMAILJS_CONFIG.serviceId, EMAILJS_CONFIG.templateId, {
             to_email: 'emily@dentalnurse.training',
             learner_name: learner.name, learner_email: learner.email, learner_gdc: learner.gdc,
-            submission_type: type, file_url: 'Text submission', submitted_at: new Date().toLocaleString('en-GB')
+            subject: (newHistoryEntry.isAmendment ? 'Resubmission' : 'New submission') + ': ' + TYPE_LABELS[type] + ' - ' + (learner.name || ''),
+            submission_type: TYPE_LABELS[type] + (newHistoryEntry.isAmendment ? ' (amendments resubmitted, version ' + submissionHistory.length + ')' : ''),
+            file_url: 'https://fluoride.dentalnurse.training/admin/index.html', submitted_at: new Date().toLocaleString('en-GB')
           });
         }
         renderSidebar(); showSection(type);
@@ -628,7 +757,7 @@ return '<div class="content-card" style="cursor:' + (allPassed?'pointer':'defaul
         setTimeout(() => { window.location.href = 'dashboard.html'; }, 2000);
       } catch(e) {
         console.error(e); showToast('Submission failed. Please try again.', 'error');
-        if (btn) { btn.disabled = false; btn.textContent = type === 'written' ? 'Submit written tasks' : 'Submit practical portfolio'; }
+        if (btn) { btn.disabled = false; btn.textContent = { written: 'Submit written tasks', practical: 'Submit practical portfolio', reflection: 'Submit reflective account' }[type]; }
       }
     };
 
@@ -739,62 +868,206 @@ return '<div class="content-card" style="cursor:' + (allPassed?'pointer':'defaul
       }
     };
 
-    window.addLogbookEntry = async () => {
-      const date = document.getElementById('entryDate')?.value;
-      const supervisor = document.getElementById('entrySupervisor')?.value;
-      const patient = document.getElementById('entryPatient')?.value;
-      const notes = document.getElementById('entryNotes')?.value;
+    // ── Supervisor logbook sign-off ─────────────────────────────────────────
+    const SIGNOFF_BASE = 'https://fluoride.dentalnurse.training/logbook-signoff.html?t=';
+    const entryFingerprint = (list) => JSON.stringify((list || []).map(e => {
+      const o = {}; Object.keys(e).filter(k => k !== 'addedAt' && k !== 'editedAt').sort().forEach(k => o[k] = e[k]); return o;
+    }));
+    const entryComplete = (e) => !!(e.date && e.patientId && e.age && e.patientType && e.product && e.rxName && e.rxGdc && e.rxDate
+      && e.supervisorGdc && e.consent && e.consent.type
+      && e.safetyChecks && e.safetyChecks.asthma && e.safetyChecks.allergy && e.safetyChecks.ulcer
+      && e.postOpGiven && e.postOpGiven.rinse && e.postOpGiven.food && e.postOpGiven.brush);
 
-      if (!date || !supervisor || !patient) {
-        showToast('Please fill in all required fields', 'error');
-        return;
+    function signoffGroups() {
+      const groups = {};
+      (learner.logbookEntries || []).forEach((e, i) => {
+        if (!e.supervisorGdc) return;
+        if (!groups[e.supervisorGdc]) groups[e.supervisorGdc] = { gdc: e.supervisorGdc, name: e.supervisorName || '', email: e.supervisorEmail || '', entries: [], nums: [] };
+        groups[e.supervisorGdc].entries.push(e); groups[e.supervisorGdc].nums.push(i + 1);
+      });
+      return Object.values(groups);
+    }
+
+    async function fetchSignoffStatuses() {
+      const tokens = learner.logbookSignoffTokens || {};
+      const out = {};
+      for (const g of signoffGroups()) {
+        const token = tokens[g.gdc];
+        if (!token) { out[g.gdc] = { state: 'none' }; continue; }
+        let d = null;
+        try { const snap = await getDoc(doc(db, 'logbookSignoffs', token)); d = snap.exists() ? snap.data() : null; } catch (e) { console.error(e); }
+        if (!d) { out[g.gdc] = { state: 'none' }; continue; }
+        const stale = entryFingerprint(d.entries) !== entryFingerprint(g.entries);
+        out[g.gdc] = { token, data: d, state: d.signedAt ? (stale ? 'signed-stale' : 'signed') : (stale ? 'stale' : 'awaiting') };
       }
+      return out;
+    }
 
+    window.renderSignoffPanel = async () => {
+      const panel = document.getElementById('signoffPanel');
+      if (!panel) return;
       const entries = learner.logbookEntries || [];
+      const isEditable = !learner.practicalPassed && (!learner.practicalSubmitted || learner.practicalAmendmentsRequested);
+      const intro = '<h2>Supervisor sign-off</h2><p style="margin-bottom:1rem">Each supervisor must confirm the entries they supervised before you can submit. They will get an email with a secure link. You can also copy the link and send it to them yourself.</p>';
+      if (entries.length < 10) { panel.innerHTML = intro + '<p style="color:var(--ink-light);font-style:italic">Complete all 10 logbook entries to request sign-off.</p>'; return; }
+      const incomplete = entries.map((e, i) => entryComplete(e) ? null : i + 1).filter(Boolean);
+      if (incomplete.length) { panel.innerHTML = intro + '<p style="color:#92400E">Entr' + (incomplete.length > 1 ? 'ies ' : 'y ') + incomplete.join(', ') + ' ' + (incomplete.length > 1 ? 'are' : 'is') + ' missing details. Please edit ' + (incomplete.length > 1 ? 'them' : 'it') + ' before requesting sign-off.</p>'; return; }
 
-      if (window.editingEntryIndex !== undefined) {
-        entries[window.editingEntryIndex] = { date, supervisor, patient, notes, addedAt: entries[window.editingEntryIndex].addedAt, editedAt: new Date().toISOString() };
-        showToast('Entry updated ✅');
-        window.editingEntryIndex = undefined;
+      const groups = signoffGroups();
+      const statuses = await fetchSignoffStatuses();
+      if (!document.body.contains(panel)) return;
+      const pill = (bg, fg, txt) => '<span style="background:' + bg + ';color:' + fg + ';border-radius:999px;padding:0.15rem 0.65rem;font-size:0.78rem;font-weight:700">' + txt + '</span>';
+      const rows = groups.map(g => {
+        const st = statuses[g.gdc] || { state: 'none' };
+        const gdcArg = esc(g.gdc).replace(/'/g, '&#39;');
+        let badge, actions = '';
+        if (st.state === 'signed') {
+          const when = st.data.signedAt && st.data.signedAt.toDate ? st.data.signedAt.toDate().toLocaleDateString('en-GB') : '';
+          badge = pill('#E8F7EE', '#1A7F4B', '✓ Signed' + (when ? ' on ' + when : ''));
+        } else if (st.state === 'awaiting') {
+          badge = pill('#FEF3C7', '#92400E', 'Awaiting signature');
+          if (isEditable) actions = '<button class="btn btn-outline btn-sm" onclick="sendSignoffRequest(\'' + gdcArg + '\', true)">↩ Resend email</button> <button class="btn btn-outline btn-sm" onclick="copySignoffLink(\'' + gdcArg + '\')">🔗 Copy link</button>';
+        } else if (st.state === 'stale' || st.state === 'signed-stale') {
+          badge = pill('#FDECEA', '#B42318', 'Entries changed since request');
+          if (isEditable) actions = '<button class="btn btn-primary btn-sm" onclick="sendSignoffRequest(\'' + gdcArg + '\')">Send updated request</button>';
+        } else {
+          badge = pill('#EEF2F5', '#4B5563', 'Not requested');
+          if (isEditable) actions = '<button class="btn btn-primary btn-sm" onclick="sendSignoffRequest(\'' + gdcArg + '\')">📧 Send sign-off request</button>';
+        }
+        return '<div style="padding:0.75rem 1rem;border:1px solid #ddd;border-radius:4px;background:#fff;display:flex;flex-wrap:wrap;gap:0.75rem;align-items:center;justify-content:space-between">'
+          + '<div><strong>' + esc(g.name) + '</strong> <span style="color:var(--ink-light);font-size:0.85rem">GDC ' + esc(g.gdc) + '</span>'
+          + '<div style="font-size:0.85rem;color:var(--ink-light);margin-top:0.2rem">Entr' + (g.nums.length > 1 ? 'ies ' : 'y ') + g.nums.join(', ') + (g.email ? ' · ' + esc(g.email) : ' · <span style="color:#B42318">no email on record</span>') + '</div></div>'
+          + '<div style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center">' + badge + actions + '</div></div>';
+      }).join('');
+      const allSigned = groups.length > 0 && groups.every(g => (statuses[g.gdc] || {}).state === 'signed');
+      panel.innerHTML = intro + '<div style="display:flex;flex-direction:column;gap:0.6rem">' + rows + '</div>'
+        + (allSigned ? '<p style="margin-top:1rem;color:#1A7F4B;font-weight:700">All entries have been signed off. You can submit your portfolio.</p>'
+                     : '<p style="margin-top:1rem;font-size:0.85rem;color:var(--ink-light)">If you edit an entry after it has been signed, the supervisor will need to sign it off again.</p>');
+    };
+
+    window.sendSignoffRequest = async (gdc, resendOnly = false) => {
+      const g = signoffGroups().find(x => x.gdc === gdc);
+      if (!g) return;
+      const tokens = { ...(learner.logbookSignoffTokens || {}) };
+      let token = tokens[gdc];
+      try {
+        if (!resendOnly || !token) {
+          token = Array.from(crypto.getRandomValues(new Uint8Array(16))).map(b => b.toString(16).padStart(2, '0')).join('');
+          await setDoc(doc(db, 'logbookSignoffs', token), {
+            token, learnerUid: uid, learnerName: learner.name || '', course: 'fluoride',
+            supervisorName: g.name, supervisorGdc: g.gdc, supervisorEmail: g.email,
+            entries: g.entries, createdAt: serverTimestamp()
+          });
+          tokens[gdc] = token;
+          await updateDoc(doc(db, 'learners', uid), { logbookSignoffTokens: tokens });
+          learner.logbookSignoffTokens = tokens;
+        }
+      } catch (e) {
+        console.error(e); showToast('Could not create the sign-off request. Please try again.', 'error'); return;
+      }
+      const link = SIGNOFF_BASE + token;
+      let emailed = false;
+      if (g.email && typeof emailjs !== 'undefined') {
+        try {
+          await emailjs.send(EMAILJS_CONFIG.serviceId, EMAILJS_CONFIG.templateId, {
+            to_email: g.email, to_name: g.name,
+            subject: (resendOnly ? 'Reminder: ' : '') + 'Logbook sign-off needed for ' + (learner.name || 'your learner'),
+            learner_name: learner.name || '', learner_email: learner.email || '', learner_gdc: learner.gdc || '',
+            submission_type: 'Logbook Sign-off Request', file_url: link, submitted_at: new Date().toLocaleString('en-GB'),
+            message: 'Dear ' + g.name + ',\n\n' + (learner.name || 'Your learner') + ' has completed their clinical logbook on the Dental Nurse Training Fluoride Varnish Application Course and has asked you to confirm the ' + g.entries.length + ' application' + (g.entries.length > 1 ? 's' : '') + ' you supervised.\n\nPlease use the link below to check the entries and sign off:\n\n' + link + '\n\nIt should only take a few minutes. You will be asked to confirm that you were physically present and that the details are accurate.\n\nThank you,\nDental Nurse Training\nemily@dentalnurse.training'
+          });
+          emailed = true;
+        } catch (e) { console.error(e); }
+      }
+      showToast(emailed ? 'Sign-off request emailed to ' + g.email + ' ✅' : 'Request created, but the email could not be sent. Use "Copy link" to send it yourself.', emailed ? 'success' : 'error');
+      renderSignoffPanel();
+    };
+
+    window.copySignoffLink = async (gdc) => {
+      const token = (learner.logbookSignoffTokens || {})[gdc];
+      if (!token) return;
+      const link = SIGNOFF_BASE + token;
+      try { await navigator.clipboard.writeText(link); showToast('Link copied ✅'); }
+      catch (e) { prompt('Copy this link and send it to your supervisor:', link); }
+    };
+
+    window.addLogbookEntry = async () => {
+      const v = (id) => (document.getElementById(id)?.value || '').trim();
+      const c = (id) => !!document.getElementById(id)?.checked;
+      const approvedSups = (learner.supervisors || []).filter(s => s.approved);
+      const sup = approvedSups[parseInt(v('entrySupervisor'), 10)];
+      const consentType = v('entryConsentType');
+      const entry = {
+        date: v('entryDate'), patientId: v('entryPatientId'), age: v('entryAge'), patientType: v('entryGroup'),
+        product: v('entryProduct'), rxName: v('entryRxName'), rxGdc: v('entryRxGdc'), rxDate: v('entryRxDate'),
+        supervisorName: sup ? sup.name : '', supervisorGdc: sup ? sup.gdc : '', supervisorEmail: sup ? (sup.email || '') : '',
+        supervisor: sup ? sup.name : '',
+        consent: { type: consentType, guardianRel: consentType === 'guardian' ? v('entryGuardianRel') : '' },
+        safetyChecks: { asthma: c('scAsthma'), allergy: c('scAllergy'), ulcer: c('scUlcer') },
+        postOpGiven: { rinse: c('poRinse'), food: c('poFood'), brush: c('poBrush') },
+        notes: v('entryNotes')
+      };
+
+      const missing = [];
+      if (!entry.date) missing.push('date');
+      if (!entry.patientId) missing.push('patient ID');
+      if (!entry.age) missing.push('age');
+      if (!entry.patientType) missing.push('patient group');
+      if (!entry.product) missing.push('product');
+      if (!entry.rxName || !entry.rxGdc || !entry.rxDate) missing.push('prescriber details');
+      if (!sup) missing.push('supervisor');
+      if (!consentType || (consentType === 'guardian' && !entry.consent.guardianRel)) missing.push('consent');
+      if (!(entry.safetyChecks.asthma && entry.safetyChecks.allergy && entry.safetyChecks.ulcer)) missing.push('all safety checks');
+      if (!(entry.postOpGiven.rinse && entry.postOpGiven.food && entry.postOpGiven.brush)) missing.push('all post-op advice');
+      if (missing.length) { showToast('Please complete: ' + missing.join(', '), 'error'); return; }
+      if (entry.date > new Date().toISOString().slice(0, 10)) { showToast('The application date cannot be in the future.', 'error'); return; }
+      if (entry.rxDate > entry.date) { showToast('The prescription date must be on or before the application date.', 'error'); return; }
+
+      const entries = [...(learner.logbookEntries || [])];
+      const idx = window.editingEntryIndex;
+      if (idx !== undefined && entries[idx]) {
+        entry.addedAt = entries[idx].addedAt || new Date().toISOString();
+        entry.editedAt = new Date().toISOString();
+        entries[idx] = entry;
       } else {
-        entries.push({ date, supervisor, patient, notes, addedAt: new Date().toISOString() });
-        showToast('Entry added ✅');
+        if (entries.length >= 10) { showToast('You already have 10 entries.', 'error'); return; }
+        entry.addedAt = new Date().toISOString();
+        entries.push(entry);
       }
 
-      await updateDoc(doc(db, 'learners', uid), { logbookEntries: entries });
+      try {
+        await updateDoc(doc(db, 'learners', uid), { logbookEntries: entries });
+      } catch (err) {
+        console.error(err); showToast('Could not save the entry. Please try again.', 'error'); return;
+      }
       learner.logbookEntries = entries;
-
-      document.getElementById('entryDate').value = '';
-      document.getElementById('entrySupervisor').value = '';
-      document.getElementById('entryPatient').value = '';
-      document.getElementById('entryNotes').value = '';
-
+      window.editingEntryIndex = undefined;
+      showToast(idx !== undefined ? 'Entry updated ✅' : 'Entry added ✅');
       showSection('practical');
     };
 
     window.editLogbookEntry = (index) => {
-      const entries = learner.logbookEntries || [];
-      const entry = entries[index];
-
-      document.getElementById('entryDate').value = entry.date || '';
-      document.getElementById('entrySupervisor').value = entry.supervisor || '';
-      document.getElementById('entryPatient').value = entry.patient || '';
-      document.getElementById('entryNotes').value = entry.notes || '';
-
       window.editingEntryIndex = index;
-      showToast('Editing entry ' + (index+1) + '. Click "Add Entry" to save changes.');
-      document.getElementById('entryDate').focus();
+      showSection('practical');
+      document.getElementById('logbookForm')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+
+    window.cancelLogbookEdit = () => {
+      window.editingEntryIndex = undefined;
+      showSection('practical');
     };
 
     window.deleteLogbookEntry = async (index) => {
-      if (!confirm('Delete this entry?')) return;
-
-      const entries = learner.logbookEntries || [];
+      if (!confirm('Delete entry ' + (index+1) + '? This cannot be undone.')) return;
+      const entries = [...(learner.logbookEntries || [])];
       entries.splice(index, 1);
-
-      await updateDoc(doc(db, 'learners', uid), { logbookEntries: entries });
+      try {
+        await updateDoc(doc(db, 'learners', uid), { logbookEntries: entries });
+      } catch (err) {
+        console.error(err); showToast('Could not delete the entry. Please try again.', 'error'); return;
+      }
       learner.logbookEntries = entries;
-
+      window.editingEntryIndex = undefined;
       showToast('Entry deleted');
       showSection('practical');
     };
@@ -814,9 +1087,9 @@ return '<div class="content-card" style="cursor:' + (allPassed?'pointer':'defaul
               const statusBadge = s.approved
                 ? '<span style="font-size:0.78rem;font-weight:700;color:#1A7F4B;background:#E8F7EE;border-radius:100px;padding:0.2rem 0.6rem">✅ Approved</span>'
                 : s.guidanceSent
-                  ? '<span style="font-size:0.78rem;font-weight:700;color:#92400E;background:#FFF8E7;border-radius:100px;padding:0.2rem 0.6rem">⏳ Awaiting signature</span>'
+                  ? '<span id="supStatus' + i + '" style="font-size:0.78rem;font-weight:700;color:#92400E;background:#FFF8E7;border-radius:100px;padding:0.2rem 0.6rem">⏳ Agreement sent - awaiting signature</span> <button class="btn btn-outline btn-sm" id="supResend' + i + '" style="font-size:0.75rem;padding:0.2rem 0.6rem" onclick="sendSupervisorAgreement(' + i + ')">↩ Resend</button>'
                   : submitted
-                    ? '<span style="font-size:0.78rem;font-weight:600;color:var(--ink-light);background:var(--off-white);border-radius:100px;padding:0.2rem 0.6rem;border:1px solid var(--border)">Pending assessor contact</span>'
+                    ? '<span style="font-size:0.78rem;font-weight:600;color:var(--ink-light);background:var(--off-white);border-radius:100px;padding:0.2rem 0.6rem;border:1px solid var(--border)">Not sent yet - click Save supervisors</span>'
                     : '';
               return '<div style="display:flex;align-items:center;justify-content:space-between;padding:0.75rem 1rem;background:var(--teal-pale);border:1px solid var(--teal-light);border-radius:var(--radius);gap:0.5rem;flex-wrap:wrap"><div><strong style="font-size:0.9rem">' + s.name + '</strong><div style="font-size:0.82rem;color:var(--ink-light)">' + s.email + ' · GDC: ' + s.gdc + '</div></div><div style="display:flex;align-items:center;gap:0.5rem">' + statusBadge + (!submitted ? '<button onclick="removeSupervisor(' + i + ')" style="background:none;border:none;color:var(--warn);cursor:pointer;font-size:0.9rem;padding:0.25rem">✕</button>' : '') + '</div></div>';
             }).join('')
@@ -878,9 +1151,52 @@ return '<div class="content-card" style="cursor:' + (allPassed?'pointer':'defaul
         supervisorsSubmittedAt: serverTimestamp()
       });
       learner.supervisorsSubmitted = true;
-      showToast('Supervisors submitted! ✅', 'success');
       renderSidebar();
+      const toSend = learner.supervisors.map((s, i) => i).filter(i => !learner.supervisors[i].token && !learner.supervisors[i].approved);
+      let sent = 0;
+      for (const i of toSend) { if (await sendSupervisorAgreement(i, false)) sent++; }
+      showToast(toSend.length ? (sent === toSend.length ? 'Saved ✅ Your supervisor' + (sent > 1 ? 's have' : ' has') + ' been emailed the supervisor agreement.' : 'Saved, but ' + (toSend.length - sent) + ' email(s) could not be sent. Your assessor will follow up.') : 'Supervisors saved ✅', sent === toSend.length ? 'success' : 'error');
       renderSupervisors(document.getElementById('dashMain'));
+    };
+
+    // Creates the agreement link (same record the admin "Send guidance" button makes) and emails the supervisor
+    window.sendSupervisorAgreement = async (index, resend = true) => {
+      const sup = (learner.supervisors || [])[index];
+      if (!sup || !sup.email) return false;
+      let token = sup.token;
+      try {
+        if (!token) {
+          token = Array.from(crypto.getRandomValues(new Uint8Array(16))).map(b => b.toString(16).padStart(2, '0')).join('');
+          await setDoc(doc(db, 'supervisorAgreements', token), {
+            learnerUid: uid, supIndex: index, learnerName: learner.name || '',
+            supName: sup.name, supGdc: sup.gdc, supEmail: sup.email, token, pending: true
+          });
+          learner.supervisors = learner.supervisors.map((x, i) => i === index ? { ...x, token, guidanceSent: true, guidanceSentAt: new Date().toISOString() } : x);
+          await updateDoc(doc(db, 'learners', uid), { supervisors: learner.supervisors });
+        }
+      } catch (e) { console.error(e); if (resend) showToast('Could not create the agreement link. Please try again.', 'error'); return false; }
+      const link = 'https://fluoride.dentalnurse.training/supervisor-agreement.html?t=' + token;
+      if (typeof emailjs === 'undefined') { if (resend) showToast('Email could not be sent. Please try again later.', 'error'); return false; }
+      try {
+        await emailjs.send(EMAILJS_CONFIG.serviceId, EMAILJS_CONFIG.templateId, {
+          to_email: sup.email, to_name: sup.name,
+          subject: (resend ? 'Reminder: ' : '') + 'Supervisor agreement - Dental Nurse Training Fluoride Varnish Certificate (' + (learner.name || '') + ')',
+          learner_name: learner.name || '', learner_email: learner.email || '', learner_gdc: learner.gdc || '',
+          submission_type: 'Supervisor Agreement', file_url: link, submitted_at: new Date().toLocaleString('en-GB'),
+          message: 'Dear ' + sup.name + ',\n\nYou have been registered as a clinical supervisor by ' + (learner.name || 'a learner') + ' for their Dental Nurse Training Fluoride Varnish Application Course.\n\nPlease click the link below to read the supervisor guidance and sign the online supervisor agreement (this takes approximately 5 minutes):\n\n' + link + '\n\nYou will be asked to confirm your GDC registration number as part of the agreement. Once you have signed, your details will be reviewed by our assessor.\n\nIf you have any questions, please contact emily@dentalnurse.training.\n\nKind regards,\nEmily Bremner\nDental Nurse Training'
+        });
+        if (!resend) {
+          emailjs.send(EMAILJS_CONFIG.serviceId, EMAILJS_CONFIG.templateId, {
+            to_email: 'emily@dentalnurse.training', to_name: 'Emily',
+            subject: 'Supervisor registered - ' + (learner.name || ''),
+            learner_name: learner.name || '', learner_email: learner.email || '', learner_gdc: learner.gdc || '',
+            submission_type: 'Supervisor registered', file_url: 'https://fluoride.dentalnurse.training/admin/index.html', submitted_at: new Date().toLocaleString('en-GB'),
+            message: (learner.name || 'A learner') + ' has registered ' + sup.name + ' (GDC ' + sup.gdc + ', ' + sup.email + ') as a clinical supervisor. The supervisor agreement has been emailed to them automatically. You will be notified when they sign it.'
+          }).catch(e => console.error(e));
+        }
+        if (resend) showToast('Agreement email resent to ' + sup.email + ' ✅', 'success');
+        return true;
+      } catch (e) { console.error(e); if (resend) showToast('Email could not be sent. Please try again later.', 'error'); return false; }
     };
 
     function showDeclarationOverlay() {
@@ -1069,48 +1385,28 @@ return '<div class="content-card" style="cursor:' + (allPassed?'pointer':'defaul
     };
 
     function renderMyWork(el) {
-      const items = [
-        { key:'written',    label:'Written Tasks',       icon:'✍️' },
-        { key:'practical',  label:'Practical Portfolio', icon:'🦷' },
-        { key:'reflection', label:'Final Reflection',    icon:'🪞' },
-      ];
-      const cards = items.map(({ key, label, icon }) => {
-        const submitted  = learner[key + 'Submitted'];
-        const passed     = learner[key + 'Passed'];
-        const feedback   = learner[key + 'Feedback'];
-        const fileUrl    = learner[key + 'FileUrl'];
-        const submittedAt = learner[key + 'SubmittedAt'];
-        const dateStr    = submittedAt?.toDate ? submittedAt.toDate().toLocaleDateString('en-GB', {day:'numeric',month:'short',year:'numeric'}) : null;
-
-        let statusBadge, statusColor;
-        if (passed)          { statusBadge='✅ Passed';           statusColor='#1A7F4B'; }
-        else if (submitted)  { statusBadge='📬 Submitted - awaiting review'; statusColor='#005A5F'; }
-        else                 { statusBadge='Not yet submitted';   statusColor='var(--ink-light)'; }
-
-        const fileLinks = fileUrl
-          ? fileUrl.split(', ').map((u,i) => `<a href="${u}" target="_blank" style="display:inline-flex;align-items:center;gap:0.35rem;font-size:0.85rem;color:var(--teal-dark);font-weight:600;text-decoration:none;margin-right:0.75rem">📥 Download file${fileUrl.split(', ').length>1?' '+(i+1):''}</a>`).join('')
-          : '';
-
-        return `<div class="content-card" style="margin-bottom:1.25rem">
-          <div style="display:flex;align-items:flex-start;gap:1rem;margin-bottom:${submitted?'1rem':'0'}">
-            <div style="font-size:2rem;line-height:1">${icon}</div>
-            <div style="flex:1">
-              <div style="display:flex;align-items:center;gap:0.75rem;flex-wrap:wrap;margin-bottom:0.3rem">
-                <strong style="font-size:1rem">${label}</strong>
-                <span style="font-size:0.82rem;font-weight:600;color:${statusColor}">${statusBadge}</span>
-              </div>
-              ${dateStr ? `<div style="font-size:0.8rem;color:var(--ink-light)">Submitted: ${dateStr}</div>` : ''}
-              ${fileLinks ? `<div style="margin-top:0.6rem">${fileLinks}</div>` : ''}
-            </div>
-            ${!submitted ? `<button class="btn btn-outline btn-sm" onclick="showSection('${key}')">Go to ${label} →</button>` : ''}
-          </div>
-          ${feedback ? `<div style="background:var(--teal-pale);border-left:3px solid var(--teal);border-radius:0 var(--radius) var(--radius) 0;padding:0.85rem 1rem;margin-top:0.5rem"><div style="font-size:0.72rem;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:var(--teal-dark);margin-bottom:0.4rem">Assessor feedback</div><p style="font-size:0.9rem;color:var(--ink-mid);line-height:1.65;margin:0">${feedback}</p></div>` : (submitted && !passed ? `<div style="font-size:0.85rem;color:var(--ink-light);padding-top:0.5rem">Feedback will appear here once your assessor has reviewed your work.</div>` : '')}
-        </div>`;
+      const icons = { written: '✍️', practical: '🦷', reflection: '🪞' };
+      const cards = ['written', 'practical', 'reflection'].map(key => {
+        const hist = learner[key + 'SubmissionHistory'] || [];
+        const submitted = learner[key + 'Submitted'];
+        let status, color;
+        if (learner[key + 'Passed'])                    { status = '✅ Passed'; color = '#1A7F4B'; }
+        else if (learner[key + 'AmendmentsRequested'])  { status = '✏️ Amendments requested'; color = '#92400E'; }
+        else if (submitted)                             { status = '📬 Submitted - awaiting marking'; color = '#005A5F'; }
+        else                                            { status = 'Not yet submitted'; color = 'var(--ink-light)'; }
+        const feedback = learner[key + 'Feedback'];
+        const legacyFiles = learner[key + 'FileUrl'] ? '<div style="margin-top:0.5rem">' + learner[key + 'FileUrl'].split(', ').map((u, i) => '<a href="' + esc(u) + '" target="_blank" style="font-size:0.85rem;color:var(--teal-dark);font-weight:600;margin-right:0.75rem">📥 Uploaded file ' + (i + 1) + '</a>').join('') + '</div>' : '';
+        const goBtn = (!submitted || learner[key + 'AmendmentsRequested']) && !learner[key + 'Passed']
+          ? '<button class="btn btn-outline btn-sm" onclick="showSection(\'' + key + '\')">' + (learner[key + 'AmendmentsRequested'] ? 'Make amendments →' : 'Go to ' + TYPE_LABELS[key] + ' →') + '</button>' : '';
+        return '<div class="content-card" style="margin-bottom:1.25rem">'
+          + '<div style="display:flex;align-items:flex-start;gap:1rem;flex-wrap:wrap"><div style="font-size:2rem;line-height:1">' + icons[key] + '</div>'
+          + '<div style="flex:1"><strong style="font-size:1rem">' + TYPE_LABELS[key] + '</strong> <span style="font-size:0.85rem;font-weight:700;color:' + color + ';margin-left:0.5rem">' + status + '</span>'
+          + '<div style="font-size:0.82rem;color:var(--ink-light);margin-top:0.2rem">' + hist.length + ' submission' + (hist.length === 1 ? '' : 's') + '</div>' + legacyFiles + '</div>' + goBtn + '</div>'
+          + (feedback && !learner[key + 'AwaitingReview'] ? '<div style="background:var(--teal-pale);border-left:3px solid var(--teal);padding:0.85rem 1rem;margin-top:1rem"><div style="font-size:0.72rem;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:var(--teal-dark);margin-bottom:0.4rem">Latest assessor feedback</div><div style="font-size:0.9rem;white-space:pre-wrap">' + esc(feedback) + '</div></div>' : '')
+          + (hist.length ? '<div style="margin-top:1rem">' + historyListHtml(key, { bare: true }) + '</div>' : '')
+          + '</div>';
       });
-
-      const anySubmitted = learner.writtenSubmitted || learner.practicalSubmitted || learner.reflectionSubmitted;
-      el.innerHTML = '<div class="dash-header"><h1>My Work</h1><p>View your submitted assessments, assessor feedback, and download your files.</p></div>'
-        + (anySubmitted ? cards.join('') : '<div class="content-card" style="text-align:center;padding:2.5rem"><div style="font-size:2.5rem;margin-bottom:0.75rem">📭</div><p style="color:var(--ink-light)">You have not submitted any work yet. Complete all five theory modules to unlock your assessments.</p></div>');
+      el.innerHTML = '<div class="dash-header"><h1>My Work</h1><p>Every version you have submitted, with your assessor\'s feedback. Click View to read a submission in full.</p></div>' + cards.join('');
     }
 
     function renderCertificate(el) {

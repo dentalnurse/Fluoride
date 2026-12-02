@@ -22,12 +22,25 @@ service cloud.firestore {
     }
 
     match /logbookSignoffs/{token} {
+      function isAdmin() {
+        return request.auth != null &&
+          (request.auth.token.email == 'emily@dentalnurse.training' ||
+           request.auth.token.email == 'erica@dentalnurse.training');
+      }
       allow get: if true;
-      allow list: if request.auth != null &&
-        (request.auth.token.email == 'emily@dentalnurse.training' ||
-         request.auth.token.email == 'erica@dentalnurse.training');
-      allow create: if request.auth != null;
-      allow update: if request.auth != null;
+      allow list: if isAdmin();
+      // Learners create their own request and can never pre-sign it
+      allow create: if isAdmin() ||
+        (request.auth != null &&
+         request.resource.data.learnerUid == request.auth.uid &&
+         !('signedAt' in request.resource.data));
+      // The supervisor (not logged in) can sign once, adding only the signature fields
+      allow update: if isAdmin() ||
+        (!('signedAt' in resource.data) &&
+         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['signedName', 'signedGdc', 'signedAt']) &&
+         request.resource.data.signedAt == request.time &&
+         request.resource.data.signedName is string && request.resource.data.signedName.size() > 0 &&
+         request.resource.data.signedGdc is string && request.resource.data.signedGdc.size() > 0);
       allow delete: if request.auth != null &&
         (request.auth.token.email == 'emily@dentalnurse.training' ||
          request.auth.token.email == 'erica@dentalnurse.training');
