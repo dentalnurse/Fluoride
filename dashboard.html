@@ -362,13 +362,11 @@ return '<div class="content-card" style="cursor:' + (allPassed?'pointer':'defaul
         updateData[type+'SubmittedAt'] = serverTimestamp();
         if (fileUrl) updateData[type+'FileUrl'] = fileUrl;
         if (text) updateData.reflectionText = text;
-        // Clear amendments requested flag on resubmission
-        if (learner[type+'AmendmentsRequested']) {
-          updateData[type+'AmendmentsRequested'] = false;
-        }
+        // Keep amendments requested flag on resubmission so admin knows it needs review
+        // Do NOT clear it - admin dashboard uses this to show items pending review
         await updateDoc(doc(db, 'learners', uid), updateData);
         learner[type+'Submitted'] = true;
-        if (learner[type+'AmendmentsRequested']) learner[type+'AmendmentsRequested'] = false;
+        // Keep amendments flag so admin dashboard shows this needs review
         if (typeof emailjs !== 'undefined') {
           emailjs.send(EMAILJS_CONFIG.serviceId, EMAILJS_CONFIG.templateId, {
             to_email: 'emily@dentalnurse.training',
