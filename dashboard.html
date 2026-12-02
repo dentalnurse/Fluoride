@@ -61,6 +61,14 @@
     let uid = null;
     let customContent = {};
 
+    // A supervisor counts as approved only if the assessor's protected list says so.
+    // (Older records without that list fall back to the approved tick until admin fills the list in.)
+    function supApproved(s) {
+      if (!s) return false;
+      if (Array.isArray(learner && learner.approvedSupervisorGdcs)) return learner.approvedSupervisorGdcs.includes(s.gdc);
+      return !!s.approved;
+    }
+
     function esc(s) {
       return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
     }
@@ -333,7 +341,7 @@
           main.innerHTML = '<div class="locked-overlay"><div class="lock-icon">🔒</div><h3>Supervisors required</h3><p>Please register your clinical supervisors first</p><button class="btn btn-primary" style="margin-top:1rem" onclick="showSection(\'supervisors\')">Register supervisors</button></div>';
           return;
         }
-        const hasApprovedSupervisor = learner.supervisors && learner.supervisors.some(s => s.approved);
+        const hasApprovedSupervisor = learner.supervisors && learner.supervisors.some(s => supApproved(s));
         if (!hasApprovedSupervisor) {
           main.innerHTML = '<div class="locked-overlay"><div class="lock-icon">⏳</div><h3>Awaiting supervisor approval</h3><p>Your supervisor must be approved by your assessor before you can start logging entries. You will be notified once approval is confirmed.</p><button class="btn btn-outline" style="margin-top:1rem" onclick="showSection(\'supervisors\')">View supervisors</button></div>';
           return;
@@ -526,7 +534,7 @@ return '<div class="content-card" style="cursor:' + (allPassed?'pointer':'defaul
       if (isEditable && (entries.length < 10 || editingIdx !== undefined)) {
         const e = editingIdx !== undefined ? entries[editingIdx] : {};
         const sc = e.safetyChecks || {}, po = e.postOpGiven || {}, cn = e.consent || {};
-        const approvedSups = (learner.supervisors || []).filter(s => s.approved);
+        const approvedSups = (learner.supervisors || []).filter(s => supApproved(s));
         const curSupGdc = e.supervisorGdc || '';
         const supOptions = '<option value="">Select supervisor...</option>' + approvedSups.map((s, i) => '<option value="' + i + '"' + (curSupGdc && s.gdc === curSupGdc ? ' selected' : '') + '>' + esc(s.name) + ' (GDC ' + esc(s.gdc) + ')</option>').join('');
         const groups = ['Child (under 16)', 'Young person (16-17)', 'Adult (18-64)', 'Older adult (65+)'];
@@ -1038,7 +1046,7 @@ return '<div class="content-card" style="cursor:' + (allPassed?'pointer':'defaul
     window.addLogbookEntry = async () => {
       const v = (id) => (document.getElementById(id)?.value || '').trim();
       const c = (id) => !!document.getElementById(id)?.checked;
-      const approvedSups = (learner.supervisors || []).filter(s => s.approved);
+      const approvedSups = (learner.supervisors || []).filter(s => supApproved(s));
       const sup = approvedSups[parseInt(v('entrySupervisor'), 10)];
       const consentType = v('entryConsentType');
       const entry = {
@@ -1127,7 +1135,7 @@ return '<div class="content-card" style="cursor:' + (allPassed?'pointer':'defaul
       let listHtml = sups.length
         ? '<div style="margin-bottom:1.25rem"><strong style="font-size:0.9rem;color:var(--ink-mid)">Registered supervisors</strong><div style="margin-top:0.75rem;display:flex;flex-direction:column;gap:0.5rem">'
           + sups.map((s, i) => {
-              const statusBadge = s.approved
+              const statusBadge = supApproved(s)
                 ? '<span style="font-size:0.78rem;font-weight:700;color:#1A7F4B;background:#E8F7EE;border-radius:100px;padding:0.2rem 0.6rem">✅ Approved</span>'
                 : s.guidanceSent
                   ? '<span id="supStatus' + i + '" style="font-size:0.78rem;font-weight:700;color:#92400E;background:#FFF8E7;border-radius:100px;padding:0.2rem 0.6rem">⏳ Agreement sent - awaiting signature</span> <button class="btn btn-outline btn-sm" id="supResend' + i + '" style="font-size:0.75rem;padding:0.2rem 0.6rem" onclick="sendSupervisorAgreement(' + i + ')">↩ Resend</button>'
@@ -1195,7 +1203,7 @@ return '<div class="content-card" style="cursor:' + (allPassed?'pointer':'defaul
       });
       learner.supervisorsSubmitted = true;
       renderSidebar();
-      const toSend = learner.supervisors.map((s, i) => i).filter(i => !learner.supervisors[i].token && !learner.supervisors[i].approved);
+      const toSend = learner.supervisors.map((s, i) => i).filter(i => !learner.supervisors[i].token && !supApproved(learner.supervisors[i]));
       let sent = 0;
       for (const i of toSend) { if (await sendSupervisorAgreement(i, false)) sent++; }
       showToast(toSend.length ? (sent === toSend.length ? 'Saved ✅ Your supervisor' + (sent > 1 ? 's have' : ' has') + ' been emailed the supervisor agreement.' : 'Saved, but ' + (toSend.length - sent) + ' email(s) could not be sent. Your assessor will follow up.') : 'Supervisors saved ✅', sent === toSend.length ? 'success' : 'error');

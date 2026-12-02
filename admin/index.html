@@ -155,6 +155,14 @@
       const snap = await getDocs(collection(db, 'learners'));
       learners = snap.docs.map(d => ({ id: d.id, ...d.data() }));
       // The site before 24 Nov 2026 saved "<type>AmendmentRequested" (no s); read it as the same flag
+      // One-off: record already-approved supervisors in the protected list the security rules rely on
+      for (const l of learners) {
+        if (!Array.isArray(l.approvedSupervisorGdcs)) {
+          const gdcs = (l.supervisors || []).filter(s => s.approved).map(s => s.gdc);
+          try { await updateDoc(doc(db, 'learners', l.id), { approvedSupervisorGdcs: gdcs }); l.approvedSupervisorGdcs = gdcs; }
+          catch (e) { console.warn('Could not record approved supervisors for', l.id, e.message); }
+        }
+      }
       learners.forEach(l => ['written', 'practical', 'reflection'].forEach(t => {
         if (l[t + 'AmendmentsRequested'] === undefined && l[t + 'AmendmentRequested'] === true) l[t + 'AmendmentsRequested'] = true;
       }));
@@ -1094,8 +1102,10 @@
       const updatedSups = l.supervisors.map((sup, i) =>
         i === supIdx ? { ...sup, approved: true, approvedAt: new Date().toISOString() } : sup
       );
-      await updateDoc(doc(db, 'learners', learnerId), { supervisors: updatedSups });
+      const approvedGdcs = Array.from(new Set([...(l.approvedSupervisorGdcs || []), ...updatedSups.filter(x => x.approved).map(x => x.gdc)]));
+      await updateDoc(doc(db, 'learners', learnerId), { supervisors: updatedSups, approvedSupervisorGdcs: approvedGdcs });
       l.supervisors = updatedSups;
+      l.approvedSupervisorGdcs = approvedGdcs;
       showToast(s.name + ' approved as supervisor ✅', 'success');
       promptEmail(
         l.email,
