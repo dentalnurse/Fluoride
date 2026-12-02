@@ -154,6 +154,10 @@
     async function loadLearners() {
       const snap = await getDocs(collection(db, 'learners'));
       learners = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      // The site before 24 Nov 2026 saved "<type>AmendmentRequested" (no s); read it as the same flag
+      learners.forEach(l => ['written', 'practical', 'reflection'].forEach(t => {
+        if (l[t + 'AmendmentsRequested'] === undefined && l[t + 'AmendmentRequested'] === true) l[t + 'AmendmentsRequested'] = true;
+      }));
       try {
         const agrSnap = await getDocs(collection(db, 'supervisorAgreements'));
         agrSnap.docs.forEach(d => { supervisorAgreements[d.id] = d.data(); });
