@@ -207,6 +207,55 @@
     }
 
     // ── Pending tab ────────────────────────────────────────────────────────
+    // ── Needs attention: learners affected by the site change on 24 Nov 2026 ──
+    const SWITCH_DATE = new Date('2026-11-24T00:00:00Z');
+    const TYPES3 = [['written', 'Written Tasks'], ['practical', 'Practical Portfolio'], ['reflection', 'Final Reflection']];
+    function attentionItems() {
+      const items = [];
+      learners.filter(l => !l.archived && !(l.attentionChecked || {}).all).forEach(l => {
+        const done = l.attentionChecked || {};
+        const enrolled = l.enrolledAt && l.enrolledAt.toDate ? l.enrolledAt.toDate() : null;
+        if (l.unlocked && !l.approvedAt && enrolled && enrolled >= SWITCH_DATE && !done.payment)
+          items.push({ l, key: 'payment', title: 'Check payment', text: 'Enrolled ' + dFmt(l.enrolledAt) + ' and was let in automatically by the old demo payment page. Check Stripe for a payment from ' + hEsc(l.email) + '.', btn: 'Payment found' });
+        TYPES3.forEach(([t, label]) => {
+          if (l[t + 'AmendmentRequested'] === true && l[t + 'AmendmentsRequested'] === true && !l[t + 'Passed'] && !done[t + 'Amend'])
+            items.push({ l, key: t + 'Amend', title: label + ': amendments from the old site', text: 'You asked for amendments before 24 November. Until today\'s fix they could not resubmit, so it is worth letting them know they can now.', btn: 'Learner told' });
+          const hist = l[t + 'SubmissionHistory'] || [];
+          if (l[t + 'Submitted'] && !l[t + 'Passed'] && !l[t + 'AmendmentsRequested'] && l[t + 'Feedback'] && !hist.length && l[t + 'AwaitingReview'] === undefined && !done[t + 'Review'])
+            items.push({ l, key: t + 'Review', title: label + ': check it has been marked', text: 'Submitted on the old site with feedback but not passed. If they resubmitted after your feedback, it may never have been marked.', btn: 'Checked' });
+        });
+        if (l.practicalPendingSignoff && !l.practicalSubmitted && !done.signoff)
+          items.push({ l, key: 'signoff', title: 'Practical: old sign-off', text: 'Their practical was waiting for supervisor sign-off on the old site. They can now see sign-off status and submit from their Practical Portfolio page once every supervisor has signed.', btn: 'Dealt with' });
+      });
+      return items;
+    }
+    function attentionHtml() {
+      const items = attentionItems();
+      if (!items.length) return '';
+      return `<div style="background:#FEF2F2;border:1px solid #FCA5A5;border-radius:var(--radius);padding:1rem 1.25rem;margin-bottom:1.5rem">
+        <h4 style="margin:0 0 0.4rem">⚠️ Needs attention (${items.length})</h4>
+        <p style="font-size:0.85rem;color:var(--ink-mid);margin:0 0 0.75rem">Learners affected by the site change on 24 November. Each item disappears once you mark it.</p>
+        ${items.map(it => `<div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;padding:0.6rem 0;border-top:1px solid #FECACA">
+          <div style="flex:1;min-width:260px"><strong>${hEsc(it.l.name)}</strong> <span style="color:var(--ink-light);font-size:0.85rem">${hEsc(it.l.email)}</span>
+            <div style="font-size:0.85rem;margin-top:0.15rem"><strong>${it.title}.</strong> ${it.text}</div></div>
+          <div style="display:flex;gap:0.5rem"><button class="btn btn-outline btn-sm" onclick="openLearnerModal('${it.l.id}')">Open</button>
+          <button class="btn btn-success btn-sm" onclick="markAttention('${it.l.id}','${it.key}')">✓ ${it.btn}</button></div></div>`).join('')}
+      </div>`;
+    }
+    window.markAttention = async (id, key) => {
+      const l = learners.find(x => x.id === id); if (!l) return;
+      const upd = { ['attentionChecked.' + key]: new Date().toISOString() };
+      if (key === 'payment') upd.approvedAt = serverTimestamp();
+      if (key.endsWith('Review')) upd[key.replace('Review', '') + 'AwaitingReview'] = false;
+      try {
+        await updateDoc(doc(db, 'learners', id), upd);
+        l.attentionChecked = { ...(l.attentionChecked || {}), [key]: new Date().toISOString() };
+        if (key === 'payment') l.approvedAt = new Date();
+        if (key.endsWith('Review')) l[key.replace('Review', '') + 'AwaitingReview'] = false;
+        showToast('Marked ✓'); renderTab(currentTab); updateStats();
+      } catch (e) { console.error(e); showToast('Could not update.', 'error'); }
+    };
+
     function extensionRequestsHtml() {
       const reqs = learners.filter(l => !l.archived && l.extensionRequest && l.extensionRequest.status === 'pending');
       if (!reqs.length) return '';
@@ -252,10 +301,10 @@
     function renderPendingTab(el) {
       const pending = learners.filter(l => !l.unlocked && !l.archived);
       if (!pending.length) {
-        el.innerHTML = extensionRequestsHtml() + '<div style="text-align:center;padding:3rem;color:var(--ink-light)">✅ No accounts awaiting approval</div>';
+        el.innerHTML = attentionHtml() + extensionRequestsHtml() + '<div style="text-align:center;padding:3rem;color:var(--ink-light)">✅ No accounts awaiting approval</div>';
         return;
       }
-      el.innerHTML = extensionRequestsHtml() + `
+      el.innerHTML = attentionHtml() + extensionRequestsHtml() + `
         <p style="margin-bottom:1rem;color:var(--ink-light);font-size:0.9rem">${pending.length} account${pending.length>1?'s':''} awaiting approval. Once you have confirmed payment, click Approve to unlock access.</p>
         <table class="admin-table">
           <thead><tr>
