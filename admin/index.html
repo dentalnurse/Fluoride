@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>Admin - Dental Nurse Training Fluoride Varnish Certificate</title>
+  <title>Admin - Dental Nurse Training Fluoride Varnish Application Course</title>
   <link rel="preconnect" href="https://fonts.googleapis.com"/>
   <link href="https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
   <link rel="stylesheet" href="../css/style.css"/>
@@ -17,7 +17,7 @@
         <img src="https://dentalnurse.training/wp-content/uploads/2023/05/WEBLOGO.png"
              alt="Dental Nurse Training" style="height:56px;margin:0 auto 1rem" onerror="this.style.display='none'"/>
         <h2>Admin Access</h2>
-        <p style="font-size:0.85rem;color:var(--ink-light);margin-top:0.25rem">Fluoride Varnish Certificate Platform</p>
+        <p style="font-size:0.85rem;color:var(--ink-light);margin-top:0.25rem">Fluoride Varnish Application Course Platform</p>
       </div>
       <div class="form-group">
         <label>Admin email</label>
@@ -37,7 +37,7 @@
     <div class="admin-header">
       <div>
         <h1>Dental Nurse Training - Admin Dashboard</h1>
-        <span style="font-size:0.8rem;opacity:0.6">Fluoride Varnish Application Certificate</span>
+        <span style="font-size:0.8rem;opacity:0.6">Fluoride Varnish Application Course</span>
       </div>
       <div style="display:flex;align-items:center;gap:1rem">
         <span style="font-size:0.85rem;color:rgba(255,255,255,0.6)">emily@dentalnurse.training</span>
@@ -312,8 +312,8 @@
           </tr></thead>
           <tbody>
             ${pending.map(l => `<tr>
-              <td><div class="td-name">${l.name}</div></td>
-              <td><div>${l.email||'—'}</div><div class="td-email">GDC: ${l.gdc||'—'}</div></td>
+              <td><div class="td-name">${hEsc(l.name)}</div></td>
+              <td><div>${hEsc(l.email||'—')}</div><div class="td-email">GDC: ${hEsc(l.gdc||'—')}</div></td>
               <td style="font-size:0.82rem;color:var(--ink-light)">${l.enrolledAt?.toDate ? l.enrolledAt.toDate().toLocaleDateString('en-GB') : '-'}</td>
               <td>
                 <div class="admin-actions">
@@ -356,8 +356,8 @@
         const rowStyle = expiryRowStyle(days);
         const expBadge = expiryBadge(days);
         return `<tr style="${rowStyle}">
-          <td><div class="td-name">${l.name}</div></td>
-          <td><div style="font-size:0.82rem">${l.email||'—'}</div><div class="td-email">GDC: ${l.gdc||'—'}</div></td>
+          <td><div class="td-name">${hEsc(l.name)}</div></td>
+          <td><div style="font-size:0.82rem">${hEsc(l.email||'—')}</div><div class="td-email">GDC: ${hEsc(l.gdc||'—')}</div></td>
           <td style="display:flex;flex-wrap:wrap;gap:0.3rem;align-items:center;padding-top:0.6rem">
             ${l.unlocked ? '<span class="pill pill-green">Active</span>' : '<span class="pill pill-orange">Pending</span>'}
             ${expBadge}
@@ -407,10 +407,10 @@
               const days = daysUntilExpiry(l);
               const expBadge = expiryBadge(days);
               return `<tr>
-                <td><div class="td-name">${l.name}</div></td>
-                <td><div style="font-size:0.82rem">${l.email||'—'}</div><div class="td-email">GDC: ${l.gdc||'—'}</div></td>
+                <td><div class="td-name">${hEsc(l.name)}</div></td>
+                <td><div style="font-size:0.82rem">${hEsc(l.email||'—')}</div><div class="td-email">GDC: ${hEsc(l.gdc||'—')}</div></td>
                 <td style="display:flex;flex-wrap:wrap;gap:0.3rem;align-items:center;padding-top:0.6rem">
-                  ${l.archivedReason ? `<span class="pill pill-grey">${l.archivedReason}</span>` : '<span class="pill pill-grey">Archived</span>'}
+                  ${l.archivedReason ? `<span class="pill pill-grey">${hEsc(l.archivedReason)}</span>` : '<span class="pill pill-grey">Archived</span>'}
                   ${expBadge}
                 </td>
                 <td style="font-size:0.82rem;color:var(--ink-light)">${l.archivedAt?.toDate ? l.archivedAt.toDate().toLocaleDateString('en-GB') : '-'}</td>
@@ -471,7 +471,7 @@
           </tr></thead>
           <tbody>
             ${filtered.length ? filtered.map(({ l, type, label, url, feedback, passed, at }) => `<tr>
-              <td><div class="td-name">${l.name}</div><div class="td-email">${l.email||'—'}</div></td>
+              <td><div class="td-name">${hEsc(l.name)}</div><div class="td-email">${hEsc(l.email||'—')}</div></td>
               <td><span class="pill pill-teal">${label}</span></td>
               <td style="font-size:0.82rem;color:var(--ink-light)">${at?.toDate ? at.toDate().toLocaleDateString('en-GB') : '-'}</td>
               <td><button class="btn btn-outline btn-sm" onclick="openSubmissionViewer('${l.id}','${type}')">📄 View${(l[type+'SubmissionHistory']||[]).length > 1 ? ' (' + l[type+'SubmissionHistory'].length + ' versions)' : ''}</button>${url ? url.split(', ').map(u=>`<a href="${u}" target="_blank" class="submission-link" style="display:block;margin-top:4px">📥 Download</a>`).join('') : ''}</td>
@@ -569,7 +569,7 @@
       if (l) {
         promptEmail(
           l.email,
-          'Your Dental Nurse Training Fluoride Varnish Certificate course is now active',
+          'Your Dental Nurse Training Fluoride Varnish Application Course course is now active',
           'Dear ' + firstName(l.name) + ',\n\nCongratulations! Your Dental Nurse Training Fluoride Varnish Application Course is now active.\n\nYou can log in at:\nhttps://fluoride.dentalnurse.training/login.html\n\nUse your email address (' + l.email + ') and the password you chose when you created your account.\n\nWork through the 5 theory modules in order, pass each quiz, then complete your written tasks, clinical logbook, case studies and final reflection.\n\nCourse duration: 4 months from today.\n\nIf you have any questions, please reply to this email or contact emily@dentalnurse.training.\n\nGood luck!\n\nEmily Bremner\nDental Nurse Training'
         );
       }
@@ -612,8 +612,8 @@
                 <div style="margin-top:0.75rem;background:#F0FAF5;border:1px solid #A7D7C5;border-radius:6px;padding:0.75rem 1rem;font-size:0.82rem">
                   <div style="font-weight:700;color:#1A7F4B;margin-bottom:0.4rem">✍️ Signed agreement</div>
                   <div style="display:grid;grid-template-columns:auto 1fr;gap:0.2rem 0.75rem;color:var(--ink-mid)">
-                    <span style="color:var(--ink-light)">Name:</span><span>${agr.signedName || '—'}</span>
-                    <span style="color:var(--ink-light)">GDC:</span><span>${agr.signedGdc || '—'}</span>
+                    <span style="color:var(--ink-light)">Name:</span><span>${hEsc(agr.signedName || '—')}</span>
+                    <span style="color:var(--ink-light)">GDC:</span><span>${hEsc(agr.signedGdc || '—')}</span>
                     <span style="color:var(--ink-light)">Signed:</span><span>${agr.signedAt?.toDate ? agr.signedAt.toDate().toLocaleString('en-GB') : '—'}</span>
                   </div>
                   <div style="margin-top:0.5rem;color:var(--ink-light)">Confirmed: physical presence, GDC registration, countersigning responsibilities, authenticity declaration, availability to supervise.</div>
@@ -621,8 +621,8 @@
               return `<div style="padding:0.75rem 1rem;background:var(--off-white);border-radius:var(--radius);border:1px solid var(--border)">
                 <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:0.75rem;flex-wrap:wrap">
                   <div style="flex:1">
-                    <div style="font-weight:700;font-size:0.88rem">${s.name}</div>
-                    <div style="font-size:0.8rem;color:var(--ink-light)">${s.email||'No email'} &middot; GDC: ${s.gdc}</div>
+                    <div style="font-weight:700;font-size:0.88rem">${hEsc(s.name)}</div>
+                    <div style="font-size:0.8rem;color:var(--ink-light)">${hEsc(s.email||'No email')} &middot; GDC: ${hEsc(s.gdc)}</div>
                     ${signedPanel}
                   </div>
                   <div style="display:flex;align-items:center;gap:0.5rem;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end">${badge} ${actionBtn}</div>
@@ -634,7 +634,7 @@
 
       document.getElementById('learnerModalContent').innerHTML = `
         <div class="modal-header">
-          <h3>${l.name||'Unnamed learner'}</h3>
+          <h3>${hEsc(l.name||'Unnamed learner')}</h3>
           <button class="modal-close" onclick="closeModal()">×</button>
         </div>
 
@@ -659,7 +659,7 @@
                  ['Reflection', l.reflectionSubmitted ? (l.reflectionPassed?'✅ Passed':'✅ Submitted') : 'Not submitted'],
                ].map(([k,v]) => `<tr style="border-bottom:1px solid var(--border)">
                 <td style="padding:0.55rem 0.75rem;color:var(--ink-light);font-weight:600;width:150px">${k}</td>
-                <td style="padding:0.55rem 0.75rem">${v}</td>
+                <td style="padding:0.55rem 0.75rem">${hEsc(v)}</td>
                </tr>`).join('')}
             </table>
           </div>
@@ -679,7 +679,7 @@
         ${supSection}
         <div class="form-group" style="margin-top:1.25rem">
           <label>Internal notes (not visible to learner)</label>
-          <textarea id="adminNotes" style="min-height:80px">${l.notes||''}</textarea>
+          <textarea id="adminNotes" style="min-height:80px">${hEsc(l.notes||'')}</textarea>
         </div>
         <div class="modal-footer">
           ${!l.unlocked ? `<button class="btn btn-success" onclick="approveLearner('${l.id}','${jsq(l.name)}');closeModal()">✓ Approve learner</button>` : ''}
@@ -736,7 +736,7 @@
       if (!l) return;
       promptEmail(
         l.email,
-        'Welcome to your Dental Nurse Training Fluoride Varnish Application Certificate',
+        'Welcome to your Dental Nurse Training Fluoride Varnish Application Course',
         'Dear ' + firstName(l.name) + ',\n\nWelcome to the Dental Nurse Training Fluoride Varnish Application Course!\n\nYour course is now active. You can log in at any time here:\nhttps://fluoride.dentalnurse.training/login.html\n\nUse your email address (' + l.email + ') and the password you chose when you enrolled.\n\nYour course gives you access to:\n• 5 theory modules with end-of-module quizzes\n• Written tasks, clinical logbook, and case studies\n• A final reflective account\n• Your CPD certificate on completion\n\nYou have 4 months to complete the course. If you have any questions at any point, just reply to this email.\n\nGood luck — we\'re looking forward to supporting you through the course!\n\nKind regards,\nEmily Bremner\nDental Nurse Training\nemily@dentalnurse.training'
       );
     };
@@ -1078,7 +1078,7 @@
           : 'I have reviewed your ' + typeLabels[type] + ' and feedback is now available in your course dashboard.\n\nPlease log in to view it:\nhttps://fluoride.dentalnurse.training/login.html';
         promptEmail(
           l.email,
-          'Feedback available: ' + typeLabels[type] + ' - Dental Nurse Training Fluoride Varnish Certificate',
+          'Feedback available: ' + typeLabels[type] + ' - Dental Nurse Training Fluoride Varnish Application Course',
           'Hi ' + firstName(l.name) + ',\n\n' + message + '\n\nIf you have any questions, please reply to this email.\n\nKind regards,\nEmily Bremner\nDental Nurse Training'
         );
       }
@@ -1104,13 +1104,13 @@
         if (allNowPassed) {
           promptEmail(
             l.email,
-            'Congratulations - You have completed the Dental Nurse Training Fluoride Varnish Application Certificate!',
+            'Congratulations - You have completed the Dental Nurse Training Fluoride Varnish Application Course!',
             'Congratulations ' + firstName(l.name) + '!\n\nWhat an achievement! You have successfully passed all three assessments for the Dental Nurse Training Fluoride Varnish Application Course.\n\nYour certificate is now available to view and download from your course dashboard:\nhttps://fluoride.dentalnurse.training/login.html\n\nThis certificate records 10 hours of verifiable CPD against GDC Outcomes C and D. You can use it as evidence of your CPD in your GDC Enhanced CPD record.\n\nAs a final request — it would mean a great deal to us if you could take 2 minutes to share your feedback on the course. Your thoughts help us improve the experience for future learners:\nhttps://forms.gle/SS25kq76yMiAPKiJA\n\nThank you for choosing Dental Nurse Training. It has been a pleasure supporting you through this qualification.\n\nKind regards,\nEmily Bremner\nDental Nurse Training\nemily@dentalnurse.training'
           );
         } else {
           promptEmail(
             l.email,
-            'Assessment passed: ' + typeLabels[type] + ' - Dental Nurse Training Fluoride Varnish Certificate',
+            'Assessment passed: ' + typeLabels[type] + ' - Dental Nurse Training Fluoride Varnish Application Course',
             'Congratulations ' + firstName(l.name) + '!\n\nGreat news - your ' + typeLabels[type] + ' has been marked as passed!\n\nLog in to your dashboard to see your progress:\nhttps://fluoride.dentalnurse.training/login.html\n\nWell done and keep up the great work!\n\nKind regards,\nEmily Bremner\nDental Nurse Training'
           );
         }
@@ -1142,7 +1142,7 @@
       showToast('Supervisor link generated ✅', 'success');
       promptEmail(
         s.email,
-        'Supervisor agreement - Dental Nurse Training Fluoride Varnish Certificate (' + l.name + ')',
+        'Supervisor agreement - Dental Nurse Training Fluoride Varnish Application Course (' + l.name + ')',
         'Dear ' + s.name + ',\n\nYou have been registered as a clinical supervisor by ' + l.name + ' for their Dental Nurse Training Fluoride Varnish Application Course.\n\nPlease click the link below to read the supervisor guidance and sign the online supervisor agreement (this takes approximately 5 minutes):\n\n' + link + '\n\nYou will be asked to confirm your GDC registration number as part of the agreement. Once you have signed, your details will be returned to the learner\'s course record and reviewed by our assessor.\n\nIf you have any questions, please do not hesitate to contact me.\n\nKind regards,\nEmily Bremner\nDental Nurse Training\nemily@dentalnurse.training'
       );
     };
@@ -1162,7 +1162,7 @@
       showToast(s.name + ' approved as supervisor ✅', 'success');
       promptEmail(
         l.email,
-        'Supervisor approved - Dental Nurse Training Fluoride Varnish Certificate',
+        'Supervisor approved - Dental Nurse Training Fluoride Varnish Application Course',
         'Hi ' + firstName(l.name) + ',\n\nGreat news! Your supervisor ' + s.name + ' has been approved and is now confirmed for your clinical logbook.\n\nYou can view the status of all your supervisors in your course dashboard:\nhttps://fluoride.dentalnurse.training/login.html\n\nKind regards,\nEmily Bremner\nDental Nurse Training'
       );
       openLearnerModal(learnerId);
