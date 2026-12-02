@@ -981,10 +981,12 @@ return '<div class="content-card" style="cursor:' + (allPassed?'pointer':'defaul
       const rows = groups.map(g => {
         const st = statuses[g.gdc] || { state: 'none' };
         const gdcArg = String(g.gdc).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;').replace(/</g, '&lt;');
-        let badge, actions = '';
+        let badge, actions = '', detail = '';
         if (st.state === 'signed') {
           const when = st.data.signedAt && st.data.signedAt.toDate ? st.data.signedAt.toDate().toLocaleDateString('en-GB') : '';
           badge = pill('#E8F7EE', '#1A7F4B', '✓ Signed' + (when ? ' on ' + when : ''));
+          if (st.data.competenceConfirmed) detail += '<div style="font-size:0.85rem;margin-top:0.35rem;color:#1A7F4B">Competence confirmed for every application</div>';
+          if (st.data.supervisorComments) detail += '<div style="font-size:0.85rem;margin-top:0.35rem;white-space:pre-wrap"><strong>Supervisor comments:</strong> ' + esc(st.data.supervisorComments) + '</div>';
         } else if (st.state === 'awaiting') {
           badge = pill('#FEF3C7', '#92400E', 'Awaiting signature');
           if (isEditable) actions = '<button class="btn btn-outline btn-sm" onclick="sendSignoffRequest(\'' + gdcArg + '\', true)">↩ Resend email</button> <button class="btn btn-outline btn-sm" onclick="copySignoffLink(\'' + gdcArg + '\')">🔗 Copy link</button>';
@@ -997,7 +999,7 @@ return '<div class="content-card" style="cursor:' + (allPassed?'pointer':'defaul
         }
         return '<div style="padding:0.75rem 1rem;border:1px solid #ddd;border-radius:4px;background:#fff;display:flex;flex-wrap:wrap;gap:0.75rem;align-items:center;justify-content:space-between">'
           + '<div><strong>' + esc(g.name) + '</strong> <span style="color:var(--ink-light);font-size:0.85rem">GDC ' + esc(g.gdc) + '</span>'
-          + '<div style="font-size:0.85rem;color:var(--ink-light);margin-top:0.2rem">Entr' + (g.nums.length > 1 ? 'ies ' : 'y ') + g.nums.join(', ') + (g.email ? ' · ' + esc(g.email) : ' · <span style="color:#B42318">no email on record</span>') + '</div></div>'
+          + '<div style="font-size:0.85rem;color:var(--ink-light);margin-top:0.2rem">Entr' + (g.nums.length > 1 ? 'ies ' : 'y ') + g.nums.join(', ') + (g.email ? ' · ' + esc(g.email) : ' · <span style="color:#B42318">no email on record</span>') + '</div>' + detail + '</div>'
           + '<div style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center">' + badge + actions + '</div></div>';
       }).join('');
       const allSigned = groups.length > 0 && groups.every(g => (statuses[g.gdc] || {}).state === 'signed');

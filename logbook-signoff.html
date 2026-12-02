@@ -152,8 +152,17 @@
             <input type="checkbox" id="confirmCheck" onchange="checkReady()"/>
             <span>I confirm that I was physically present for each of the applications listed above and that the details recorded are accurate and complete.</span>
           </label>
+          <label class="check-row">
+            <input type="checkbox" id="competenceCheck" onchange="checkReady()"/>
+            <span>I confirm that the learner demonstrated <strong>competence</strong> in every application listed above.</span>
+          </label>
+          <p style="font-size:0.85rem;color:#92400E;background:#FFF8E7;border-radius:6px;padding:0.6rem 0.85rem;margin:0.25rem 0 0">If you cannot confirm competence for every application, please do not sign. Speak to the learner, or email <a href="mailto:emily@dentalnurse.training">emily@dentalnurse.training</a>, so any application that needs to be repeated can be arranged.</p>
 
           <div class="form-group" style="margin-top:1.25rem;margin-bottom:1rem">
+            <label for="signComments">Comments for the learner and assessor <span style="font-weight:400;color:var(--ink-light)">(optional)</span></label>
+            <textarea id="signComments" maxlength="2000" style="min-height:90px" placeholder="For example, what went well and anything the learner should develop"></textarea>
+          </div>
+          <div class="form-group" style="margin-bottom:1rem">
             <label for="signName">Your full name *</label>
             <input type="text" id="signName" value="${esc(supervisorName)}" oninput="checkReady()"/>
           </div>
@@ -176,7 +185,8 @@
       const name    = document.getElementById('signName')?.value.trim();
       const gdc     = document.getElementById('signGdc')?.value.trim();
       const btn     = document.getElementById('signBtn');
-      if (btn) btn.disabled = !(checked && name && gdc);
+      const competent = document.getElementById('competenceCheck')?.checked;
+      if (btn) btn.disabled = !(checked && name && gdc && competent);
     };
 
     window.submitSignoff = async () => {
@@ -187,9 +197,18 @@
       const errEl  = document.getElementById('signErr');
       btn.disabled = true; btn.textContent = 'Saving...';
       try {
-        await setDoc(doc(db, 'logbookSignoffs', token), {
-          signedName, signedGdc, signedAt: serverTimestamp(),
-        }, { merge: true });
+        if (!document.getElementById('competenceCheck')?.checked) return;
+        const supervisorComments = (document.getElementById('signComments')?.value || '').trim().slice(0, 2000);
+        try {
+          await setDoc(doc(db, 'logbookSignoffs', token), {
+            signedName, signedGdc, signedAt: serverTimestamp(), competenceConfirmed: true, supervisorComments,
+          }, { merge: true });
+        } catch (firstErr) {
+          // Older security rules only accept the signature itself: save that rather than fail
+          console.warn('Saving signature without the competence fields:', firstErr && firstErr.message);
+          await setDoc(doc(db, 'logbookSignoffs', token), { signedName, signedGdc, signedAt: serverTimestamp() }, { merge: true });
+        }
+        const compSummary = 'Supervisor confirmed competence in every application.';
 
         // Notify Emily
         if (typeof emailjs !== 'undefined') {
@@ -201,7 +220,7 @@
             submission_type: 'Logbook Sign-off Completed',
             file_url: 'Admin panel',
             submitted_at: new Date().toLocaleString('en-GB'),
-            message: supervisorName + ' (GDC: ' + signedGdc + ') has confirmed the logbook entries for ' + learnerName + '.\n\nLog in to the admin panel to check sign-off status:\nhttps://fluoride.dentalnurse.training/admin/index.html',
+            message: supervisorName + ' (GDC: ' + signedGdc + ') has confirmed the logbook entries for ' + learnerName + '.\n\nCompetence: ' + compSummary + (supervisorComments ? '\n\nSupervisor comments:\n' + supervisorComments : '') + '\n\nLog in to the admin panel to check sign-off status:\nhttps://fluoride.dentalnurse.training/admin/index.html',
           });
         }
 
