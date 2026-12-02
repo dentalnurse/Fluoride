@@ -2,80 +2,125 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    match /learners/{uid} {
-      allow read, write: if request.auth != null &&
-        (request.auth.uid == uid ||
-         request.auth.token.email == 'emily@dentalnurse.training' ||
+    // ── Helpers ──────────────────────────────────────────────────────────
+    function isAdmin() {
+      return request.auth != null &&
+        (request.auth.token.email == 'emily@dentalnurse.training' ||
          request.auth.token.email == 'erica@dentalnurse.training');
     }
+    function changed() {
+      return request.resource.data.diff(resource.data).affectedKeys();
+    }
+    // Fields only the assessor can set. Learners can read them but never change them.
+    function adminOnlyLearnerFields() {
+      return ['unlocked', 'approvedAt', 'enrolledAt', 'archived', 'archivedAt',
+              'writtenPassed', 'practicalPassed', 'reflectionPassed',
+              'writtenFeedback', 'practicalFeedback', 'reflectionFeedback',
+              'extensionMonths', 'extensionReason', 'extensionUpdatedAt',
+              'approvedSupervisorGdcs', 'certNumber', 'expiryReminders'];
+    }
+    // Learners may clear an "amendments requested" flag when they resubmit, never set it
+    function amendFlagsOnlyCleared() {
+      let d = request.resource.data;
+      let k = changed();
+      return (!k.hasAny(['writtenAmendmentsRequested'])   || d.writtenAmendmentsRequested == false)
+          && (!k.hasAny(['practicalAmendmentsRequested']) || d.practicalAmendmentsRequested == false)
+          && (!k.hasAny(['reflectionAmendmentsRequested'])|| d.reflectionAmendmentsRequested == false)
+          && (!k.hasAny(['writtenAmendmentRequested'])    || d.writtenAmendmentRequested == false)
+          && (!k.hasAny(['practicalAmendmentRequested'])  || d.practicalAmendmentRequested == false)
+          && (!k.hasAny(['reflectionAmendmentRequested']) || d.reflectionAmendmentRequested == false);
+    }
+    // Learners may only ever put an extension request into "pending"; the assessor approves it
+    function extensionRequestOnlyPending() {
+      return !changed().hasAny(['extensionRequest'])
+          || request.resource.data.extensionRequest.status == 'pending';
+    }
 
+    // ── Learner records ──────────────────────────────────────────────────
+    match /learners/{uid} {
+      allow read: if request.auth != null && (request.auth.uid == uid || isAdmin());
+
+      // New account: starts locked, with none of the assessor-only fields
+      allow create: if isAdmin() ||
+        (request.auth != null && request.auth.uid == uid &&
+         !request.resource.data.keys().hasAny(['approvedAt', 'archived', 'archivedAt',
+            'writtenPassed', 'practicalPassed', 'reflectionPassed',
+            'writtenFeedback', 'practicalFeedback', 'reflectionFeedback',
+            'extensionMonths', 'extensionReason', 'extensionUpdatedAt',
+            'approvedSupervisorGdcs', 'certNumber', 'expiryReminders']) &&
+         (!('unlocked' in request.resource.data) || request.resource.data.unlocked == false) &&
+         (!('enrolledAt' in request.resource.data) || request.resource.data.enrolledAt == request.time));
+
+      allow update: if isAdmin() ||
+        (request.auth != null && request.auth.uid == uid &&
+         !changed().hasAny(adminOnlyLearnerFields()) &&
+         amendFlagsOnlyCleared() &&
+         extensionRequestOnlyPending());
+
+      allow delete: if isAdmin();
+    }
+
+    // ── Supervisor agreements (signed by the supervisor, who is not logged in) ──
     match /supervisorAgreements/{token} {
       allow get: if true;
-      allow list: if request.auth != null &&
-        (request.auth.token.email == 'emily@dentalnurse.training' ||
-         request.auth.token.email == 'erica@dentalnurse.training');
-      allow create: if request.auth != null;
-      allow update: if request.auth != null;
-      allow delete: if request.auth != null &&
-        (request.auth.token.email == 'emily@dentalnurse.training' ||
-         request.auth.token.email == 'erica@dentalnurse.training');
-    }
-
-    match /logbookSignoffs/{token} {
-      function isAdmin() {
-        return request.auth != null &&
-          (request.auth.token.email == 'emily@dentalnurse.training' ||
-           request.auth.token.email == 'erica@dentalnurse.training');
-      }
-      allow get: if true;
       allow list: if isAdmin();
-      // Learners create their own request and can never pre-sign it
       allow create: if isAdmin() ||
         (request.auth != null &&
          request.resource.data.learnerUid == request.auth.uid &&
          !('signedAt' in request.resource.data));
-      // The supervisor (not logged in) can sign once, adding only the signature fields
+      // Signing: once only, keeping who it belongs to, stamped with the server time
       allow update: if isAdmin() ||
         (!('signedAt' in resource.data) &&
-         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['signedName', 'signedGdc', 'signedAt']) &&
+         request.resource.data.learnerUid == resource.data.learnerUid &&
+         request.resource.data.supGdc == resource.data.supGdc &&
          request.resource.data.signedAt == request.time &&
          request.resource.data.signedName is string && request.resource.data.signedName.size() > 0 &&
          request.resource.data.signedGdc is string && request.resource.data.signedGdc.size() > 0);
-      allow delete: if request.auth != null &&
-        (request.auth.token.email == 'emily@dentalnurse.training' ||
-         request.auth.token.email == 'erica@dentalnurse.training');
+      allow delete: if isAdmin();
     }
 
+    // ── Logbook sign-offs (signed by the supervisor, who is not logged in) ──
+    match /logbookSignoffs/{token} {
+      allow get: if true;
+      allow list: if isAdmin();
+      allow create: if isAdmin() ||
+        (request.auth != null &&
+         request.resource.data.learnerUid == request.auth.uid &&
+         !('signedAt' in request.resource.data));
+      // Signing: once only, adding just the signature
+      allow update: if isAdmin() ||
+        (!('signedAt' in resource.data) &&
+         changed().hasOnly(['signedName', 'signedGdc', 'signedAt']) &&
+         request.resource.data.signedAt == request.time &&
+         request.resource.data.signedName is string && request.resource.data.signedName.size() > 0 &&
+         request.resource.data.signedGdc is string && request.resource.data.signedGdc.size() > 0);
+      allow delete: if isAdmin();
+    }
+
+    // ── Course content (edited in admin) ─────────────────────────────────
     match /courseContent/{doc} {
       allow read: if request.auth != null;
-      allow write: if request.auth != null &&
-        (request.auth.token.email == 'emily@dentalnurse.training' ||
-         request.auth.token.email == 'erica@dentalnurse.training');
+      allow write: if isAdmin();
     }
 
+    // ── Extenuating circumstances applications ──────────────────────────
     match /ecRequests/{docId} {
       allow create: if request.auth != null;
-      allow read, update, delete: if request.auth != null &&
-        (request.auth.token.email == 'emily@dentalnurse.training' ||
-         request.auth.token.email == 'erica@dentalnurse.training');
+      allow read, update, delete: if isAdmin();
     }
 
+    // ── Enrolment leads (written before the learner has an account) ─────
     match /pendingEnrolments/{email} {
-      allow create: if request.auth != null;
-      allow update: if request.auth != null &&
-        (request.auth.token.email == email ||
-         request.auth.token.email == 'emily@dentalnurse.training' ||
-         request.auth.token.email == 'erica@dentalnurse.training');
-      allow get: if request.auth != null &&
-        (request.auth.token.email == email ||
-         request.auth.token.email == 'emily@dentalnurse.training' ||
-         request.auth.token.email == 'erica@dentalnurse.training');
-      allow list: if request.auth != null &&
-        (request.auth.token.email == 'emily@dentalnurse.training' ||
-         request.auth.token.email == 'erica@dentalnurse.training');
-      allow delete: if request.auth != null &&
-        (request.auth.token.email == 'emily@dentalnurse.training' ||
-         request.auth.token.email == 'erica@dentalnurse.training');
+      allow create, update: if true;
+      // Only the person who enrolled (once logged in with that email) or the assessor can read it
+      allow get: if isAdmin() ||
+        (request.auth != null && request.auth.token.email != null &&
+         request.auth.token.email.lower() == email.lower());
+      allow list: if isAdmin();
+      // The learner's own lead is removed once their account exists
+      allow delete: if isAdmin() ||
+        (request.auth != null && request.auth.token.email != null &&
+         request.auth.token.email.lower() == email.lower());
     }
 
   }
