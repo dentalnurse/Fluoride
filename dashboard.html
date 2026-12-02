@@ -363,11 +363,32 @@ return '<div class="content-card" style="cursor:' + (allPassed?'pointer':'defaul
           + '</div></div>';
       }
 
+      const isEditable = !learner.practicalPassed && (!learner.practicalSubmitted || learner.practicalAmendmentsRequested);
+      const entriesHtml = entries.map((e, i) => '<div style="padding:1rem;background:#fff;border:1px solid #ddd;border-radius:4px;margin-bottom:0.75rem">'
+        + '<div style="display:flex;justify-content:space-between;align-items:start;gap:1rem">'
+        + '<div style="flex:1"><strong>Entry ' + (i+1) + '</strong><div style="font-size:0.9rem;color:var(--ink-light);margin-top:0.25rem">' + (e.date || 'No date') + ' · Supervisor: ' + (e.supervisor || 'Not recorded') + '</div></div>'
+        + (isEditable ? '<button onclick="editLogbookEntry(' + i + ')" style="background:none;border:none;color:#0084D4;cursor:pointer;padding:0.25rem;font-size:0.9rem">✏️ Edit</button><button onclick="deleteLogbookEntry(' + i + ')" style="background:none;border:none;color:#d32f2f;cursor:pointer;padding:0.25rem;font-size:0.9rem">🗑 Delete</button>' : '')
+        + '</div></div>').join('');
+
+      let logbookFormHtml = '';
+      if (isEditable && entries.length < 10) {
+        logbookFormHtml = '<div class="content-card" style="margin-bottom:1.25rem;background:#F0F9FF;border-left:4px solid #0084D4">'
+          + '<h3 style="margin-bottom:1rem">➕ Add Logbook Entry</h3>'
+          + '<div class="form-group"><label for="entryDate">Date of application *</label><input type="date" id="entryDate"/></div>'
+          + '<div class="form-group"><label for="entrySupervisor">Supervising clinician name *</label><input type="text" id="entrySupervisor" placeholder="e.g. Dr Jane Smith"/></div>'
+          + '<div class="form-group"><label for="entryPatient">Patient age group *</label><select id="entryPatient" style="width:100%;padding:0.5rem;border:1px solid #ddd;border-radius:4px"><option value="">Select...</option><option value="Child (under 18)">Child (under 18)</option><option value="Adult (18-65)">Adult (18-65)</option><option value="Older adult (65+)">Older adult (65+)</option></select></div>'
+          + '<div class="form-group"><label for="entryNotes">Application notes</label><textarea id="entryNotes" placeholder="Brief notes about the application" style="min-height:80px;width:100%;padding:0.5rem;border:1px solid #ddd;border-radius:4px"></textarea></div>'
+          + '<button class="btn btn-primary" onclick="addLogbookEntry()">Add Entry</button>'
+          + '</div>';
+      }
+
       el.innerHTML = '<div class="dash-header"><h1>Practical Portfolio</h1><p>Complete your 10-entry logbook and two case studies.</p></div>'
-        + (learner.practicalPassed ? '<div class="submission-status status-submitted" style="background:#E8F7EE;color:#1A7F4B;border-color:rgba(26,127,75,0.2)"><span>✅</span> Practical portfolio passed! Well done.</div>' : learner.practicalAmendmentsRequested ? '<div class="submission-status" style="background:#FEF3C7;color:#92400E;border-color:#FCD34D"><span>✏️</span> Amendments required - please review the feedback and resubmit.</div>' : learner.practicalSubmitted ? '<div class="submission-status status-submitted"><span>📬</span> Practical portfolio submitted - your assessor will review and provide feedback.</div>' : '')
+        + (learner.practicalPassed ? '<div class="submission-status status-submitted" style="background:#E8F7EE;color:#1A7F4B;border-color:rgba(26,127,75,0.2)"><span>✅</span> Practical portfolio passed! Well done.</div>' : learner.practicalAmendmentsRequested ? '<div class="submission-status" style="background:#FEF3C7;color:#92400E;border-color:#FCD34D"><span>✏️</span> Amendments required - please review the feedback and resubmit. You can edit your entries below.</div>' : learner.practicalSubmitted ? '<div class="submission-status status-submitted"><span>📬</span> Practical portfolio submitted - your assessor will review and provide feedback.</div>' : '')
         + previousSubmissionHtml
-        + '<div class="content-card" style="margin-bottom:1.25rem"><h2>Clinical Logbook - ' + entries.length + '/10 entries</h2><p style="margin-bottom:1rem">Log each supervised fluoride varnish application using the template. Each entry must include the name of the supervising clinician. Note: only digital or handwritten signatures will be accepted - no printed or typed signatures.</p>'
-        + '<a href="https://fluoride.dentalnurse.training/DNT_FVA_Logbook.pdf" target="_blank" target="_blank" class="btn btn-outline btn-sm">📥 Open logbook template</a></div>'
+        + logbookFormHtml
+        + '<div class="content-card" style="margin-bottom:1.25rem"><h2>Clinical Logbook - ' + entries.length + '/10 entries</h2><p style="margin-bottom:1rem">Log each supervised fluoride varnish application. Each entry must include the date and supervising clinician name.</p>'
+        + (entries.length > 0 ? entriesHtml : '<p style="color:var(--ink-light);font-style:italic">No entries yet. Add your first entry above.</p>')
+        + '</div>'
         + '<div class="content-card" style="margin-bottom:1.25rem"><h2>Case Studies - ' + (learner.casestudyCount||0) + '/2</h2><p style="margin-bottom:1rem">Complete two case studies using the template.</p><a href="https://fluoride.dentalnurse.training/DNT_FVA_CaseStudy.pdf" target="_blank" target="_blank" class="btn btn-outline btn-sm">📥 Open case study template</a></div>'
         + (!learner.practicalSubmitted || learner.practicalAmendmentsRequested ? '<div class="content-card"><h2>Upload your practical portfolio</h2><p style="margin-bottom:1rem">Upload your completed logbook and both case studies as a single document or zip file.</p><div class="upload-zone" id="practicalUpload" onclick="document.getElementById(\'practicalFile\').click()"><div class="uz-icon">📎</div><h4>Upload logbook and case studies</h4><p>PDF, Word or ZIP</p></div><input type="file" id="practicalFile" accept=".pdf,.doc,.docx,.zip" style="display:none" multiple onchange="uploadSubmission(&quot;practical&quot;, this)"/><div id="practicalFileList" class="upload-file-list"></div><button class="btn btn-primary" id="practicalSubmitBtn" style="margin-top:1rem;display:none" onclick="submitWork(\'practical\')">' + (learner.practicalAmendmentsRequested ? 'Resubmit amendments' : 'Submit practical portfolio') + '</button></div>' + submissionHistoryHtml : submissionHistoryHtml)
         + (learner.practicalFeedback ? '<div class="callout" style="margin-top:1rem"><div class="callout-label">Assessor feedback</div><p>' + learner.practicalFeedback + '</p></div>' : '');
@@ -497,6 +518,66 @@ setTimeout(() => { window.location.href = 'dashboard.html'; }, 2000);
       const text = document.getElementById('reflectionText')?.value;
       await updateDoc(doc(db, 'learners', uid), { reflectionDraft: text });
       showToast('Draft saved ✓');
+    };
+
+    window.addLogbookEntry = async () => {
+      const date = document.getElementById('entryDate')?.value;
+      const supervisor = document.getElementById('entrySupervisor')?.value;
+      const patient = document.getElementById('entryPatient')?.value;
+      const notes = document.getElementById('entryNotes')?.value;
+
+      if (!date || !supervisor || !patient) {
+        showToast('Please fill in all required fields', 'error');
+        return;
+      }
+
+      const entries = learner.logbookEntries || [];
+
+      if (window.editingEntryIndex !== undefined) {
+        entries[window.editingEntryIndex] = { date, supervisor, patient, notes, addedAt: entries[window.editingEntryIndex].addedAt, editedAt: new Date().toISOString() };
+        showToast('Entry updated ✅');
+        window.editingEntryIndex = undefined;
+      } else {
+        entries.push({ date, supervisor, patient, notes, addedAt: new Date().toISOString() });
+        showToast('Entry added ✅');
+      }
+
+      await updateDoc(doc(db, 'learners', uid), { logbookEntries: entries });
+      learner.logbookEntries = entries;
+
+      document.getElementById('entryDate').value = '';
+      document.getElementById('entrySupervisor').value = '';
+      document.getElementById('entryPatient').value = '';
+      document.getElementById('entryNotes').value = '';
+
+      showSection('practical');
+    };
+
+    window.editLogbookEntry = (index) => {
+      const entries = learner.logbookEntries || [];
+      const entry = entries[index];
+
+      document.getElementById('entryDate').value = entry.date || '';
+      document.getElementById('entrySupervisor').value = entry.supervisor || '';
+      document.getElementById('entryPatient').value = entry.patient || '';
+      document.getElementById('entryNotes').value = entry.notes || '';
+
+      window.editingEntryIndex = index;
+      showToast('Editing entry ' + (index+1) + '. Click "Add Entry" to save changes.');
+      document.getElementById('entryDate').focus();
+    };
+
+    window.deleteLogbookEntry = async (index) => {
+      if (!confirm('Delete this entry?')) return;
+
+      const entries = learner.logbookEntries || [];
+      entries.splice(index, 1);
+
+      await updateDoc(doc(db, 'learners', uid), { logbookEntries: entries });
+      learner.logbookEntries = entries;
+
+      showToast('Entry deleted');
+      showSection('practical');
     };
 
     window.showToast = (msg, type='') => {
