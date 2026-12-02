@@ -16,6 +16,7 @@
         <span class="nav-logo-text" style="display:none">Dental Nurse Training</span>
       </a>
       <div class="nav-right">
+        <button class="btn btn-outline btn-sm menu-toggle" id="menuToggle" onclick="toggleMenu()" aria-controls="sidebar" aria-expanded="false">☰ Menu</button>
         <span class="nav-user">Logged in as <strong id="navName">Loading...</strong></span>
         <button class="btn btn-outline btn-sm" onclick="handleLogout()">Log out</button>
       </div>
@@ -43,6 +44,7 @@
       <div class="sidebar-section-title">Resources</div>
       <button class="sidebar-item" id="sb-profile" onclick="showSection('profile')"><span class="si-icon">👤</span><span style="flex:1;text-align:left;font-size:0.82rem">My Details</span></button>
     </aside>
+    <div class="sidebar-backdrop" id="sidebarBackdrop" onclick="toggleMenu(false)"></div>
     <main class="dash-main" id="dashMain"></main>
   </div>
   <div class="toast" id="toast"></div>
@@ -315,7 +317,18 @@
       }
     }
 
+    // Phone/tablet menu: the sidebar slides in over the page
+    window.toggleMenu = (open) => {
+      const sb = document.getElementById('sidebar');
+      const show = typeof open === 'boolean' ? open : !sb.classList.contains('mobile-open');
+      sb.classList.toggle('mobile-open', show);
+      document.getElementById('sidebarBackdrop').classList.toggle('show', show);
+      document.getElementById('menuToggle').setAttribute('aria-expanded', String(show));
+    };
+
     window.showSection = (id) => {
+      if (window.toggleMenu) toggleMenu(false);
+      window.scrollTo(0, 0);
       document.querySelectorAll('.sidebar-item').forEach(b => b.classList.remove('active'));
       const sb = document.getElementById('sb-' + (id === 'home' ? 'home' : id));
       if (sb) sb.classList.add('active');
@@ -355,14 +368,14 @@
       const icons = ['🔬','🗣️','🦷','⚖️','💬'];
       el.innerHTML = '<div class="dash-header"><h1>Welcome back, ' + (learner.name||'').split(' ')[0] + ' 👋</h1><p>GDC: ' + (learner.gdc||'-') + '</p></div>'
         + '<div class="content-card" style="margin-bottom:1.25rem"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem"><strong>Theory progress</strong><span style="font-size:0.85rem;color:var(--teal-dark);font-weight:700">' + passed + '/5 modules complete</span></div><div class="progress-bar-wrap"><div class="progress-bar-fill" style="width:' + pct + '%"></div></div></div>'
-        + '<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:0.85rem;margin-bottom:1.5rem">'
+        + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:0.85rem;margin-bottom:1.5rem">'
         + [1,2,3,4,5].map(i => {
             const accessible = i === 1 || mp[i-1] === 2 || mp[i-1] === '2';
             const done = mp[i] === 2 || mp[i] === '2';
             return '<div class="module-card ' + (accessible?'':'locked') + '" style="cursor:' + (accessible?'pointer':'default') + '" onclick="' + (accessible?'showSection(\'m'+i+'\')':'') + '"><div class="mc-header"><div class="mc-icon">' + icons[i-1] + '</div><div><div class="mc-mod">Module ' + i + '</div><div class="mc-title" style="font-size:0.82rem">' + MODULES[i-1].title + '</div></div></div><div class="mc-status"><div class="status-dot ' + (done?'dot-done':accessible?'dot-pend':'dot-lock') + '"></div><span style="font-size:0.8rem">' + (done?'Passed':accessible?'Not started':'Locked') + '</span></div></div>';
           }).join('')
         + '</div>'
-        + '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:1rem">'
+        + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:1rem">'
         + ['written','practical','reflection'].map(s => {
             const labels = {written:'Written Tasks',practical:'Practical Portfolio',reflection:'Final Reflection'};
             const icons2 = {written:'✍️',practical:'🦷',reflection:'🪞'};

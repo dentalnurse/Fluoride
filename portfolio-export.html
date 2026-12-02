@@ -53,9 +53,13 @@
     .task-wc { font-size: 0.75rem; color: #9ca3af; margin-top: 0.35rem; }
 
     /* Logbook table */
-    .lb-table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
-    .lb-table th { background: #f0fdf4; color: #166534; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; padding: 0.55rem 0.75rem; text-align: left; border-bottom: 2px solid #bbf7d0; }
-    .lb-table td { padding: 0.6rem 0.75rem; border-bottom: 1px solid #f3f4f6; vertical-align: top; color: #374151; }
+    .lb-wrap { width: 100%; overflow-x: auto; }
+    .lb-table { width: 100%; border-collapse: collapse; font-size: 0.74rem; table-layout: auto; }
+    .lb-table td { overflow-wrap: anywhere; word-break: normal; }
+    .lb-table th { overflow-wrap: normal; word-break: keep-all; hyphens: none; }
+    .lb-table td:first-child, .lb-table th:first-child { white-space: nowrap; }
+    .lb-table th { background: #f0fdf4; color: #166534; font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.03em; padding: 0.45rem 0.4rem; text-align: left; border-bottom: 2px solid #bbf7d0; }
+    .lb-table td { padding: 0.45rem 0.4rem; border-bottom: 1px solid #f3f4f6; vertical-align: top; color: #374151; }
     .lb-table tr:last-child td { border-bottom: none; }
     .lb-table tr:nth-child(even) td { background: #fafafa; }
     .check-yes { color: #16a34a; font-weight: 700; }
@@ -86,6 +90,11 @@
       .doc { max-width: 100%; margin: 0; border-radius: 0; box-shadow: none; }
       .section { page-break-inside: avoid; }
       .task-block { page-break-inside: avoid; }
+      .lb-wrap { overflow: visible; }
+      .lb-table { font-size: 7pt; }
+      .lb-table th { font-size: 6.5pt; }
+      .lb-table tr { page-break-inside: avoid; }
+      .section:has(.lb-table) { page-break-inside: auto; }
     }
     @media (max-width: 600px) {
       .doc-header, .section, .progress-section { padding-left: 1.25rem; padding-right: 1.25rem; }
@@ -216,7 +225,7 @@
     // ── Logbook entries ───────────────────────────────────────────────────
     const lbHtml = entries.length === 0
       ? `<p class="empty">No logbook entries recorded yet.</p>`
-      : `<table class="lb-table">
+      : `<div class="lb-wrap"><table class="lb-table">
           <thead><tr>
             <th>#</th><th>Date</th><th>Patient ID</th><th>Age group</th>
             <th>Product</th><th>Prescribed by</th><th>Supervisor</th>
@@ -242,7 +251,7 @@
               <td>${esc(e.notes||'-')}</td>
             </tr>`;
           }).join('')}</tbody>
-        </table>`;
+        </table></div>`;
 
     // ── Case studies ──────────────────────────────────────────────────────
     const caseStudies = [
