@@ -200,7 +200,12 @@
       uid = user.uid;
       try {
         const snap = await getDoc(doc(db, 'learners', uid));
-        learner = snap.exists() ? snap.data() : { name: user.email, email: user.email, gdc: '', unlocked: true };
+        learner = snap.exists() ? snap.data() : { name: user.email, email: user.email, gdc: '', unlocked: false };
+        // Not yet approved by an assessor (payment not confirmed) - hold at the pending screen
+        if (!learner.unlocked && !ADMIN_EMAILS.includes(user.email)) {
+          window.location.href = 'pending.html';
+          return;
+        }
         if (!learner.moduleProgress) learner.moduleProgress = { 1:0, 2:0, 3:0, 4:0, 5:0 };
         if (!learner.logbookEntries) learner.logbookEntries = [];
         if (learner.casestudyCount === undefined) learner.casestudyCount = 0;
