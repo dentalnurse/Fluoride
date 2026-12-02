@@ -471,7 +471,7 @@ return '<div class="content-card" style="cursor:' + (allPassed?'pointer':'defaul
           const statusColor = charCount === 0 ? 'var(--ink-light)' : isComplete ? '#1A7F4B' : '#FFA500';
           const statusText = charCount === 0 ? 'Not started' : isComplete ? '✓ Complete' : (wordCount < 400 ? 'Needs at least 400 words' : 'Over the recommended 600 (fine to submit)');
           tasksFormHtml += '<div style="margin-bottom:1.75rem"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem">'
-            + '<label for="writtenTask' + i + '" style="font-weight:600;font-size:0.95rem"><strong>Task ' + i + ':</strong> <span style="font-size:0.85rem;color:var(--ink-light)">(400-600 words)</span></label>'
+            + '<label for="writtenTask' + i + '" style="font-weight:600;font-size:0.95rem"><strong>Task ' + i + ':</strong> <span style="font-size:0.85rem;color:var(--ink-light)">(at least 400 words)</span></label>'
             + '<span style="font-size:0.85rem;color:' + statusColor + ';font-weight:700">' + statusText + ' • ' + wordCount + ' words</span>'
             + '</div>'
             + '<textarea id="writtenTask' + i + '" style="width:100%;min-height:200px;padding:0.75rem;border:1px solid #ddd;border-radius:4px;font-family:\'Nunito Sans\',sans-serif;font-size:0.95rem;line-height:1.6;resize:vertical" placeholder="Write your answer here..." onchange="saveWrittenTask(' + i + ')" oninput="updateWrittenTaskCount(' + i + ')">' + esc(taskText) + '</textarea>'
@@ -490,16 +490,16 @@ return '<div class="content-card" style="cursor:' + (allPassed?'pointer':'defaul
         tasksFormHtml += '</div>';
       }
 
-      el.innerHTML = '<div class="dash-header"><h1>Written Tasks</h1><p>Complete all three written tasks (400-600 words each).</p></div>'
+      el.innerHTML = '<div class="dash-header"><h1>Written Tasks</h1><p>Complete all three written tasks (at least 400 words each).</p></div>'
         + (learner.writtenPassed ? '<div class="submission-status status-submitted" style="background:#E8F7EE;color:#1A7F4B;border-color:rgba(26,127,75,0.2)"><span>✅</span> Written tasks passed! Well done.</div>' : learner.writtenAmendmentsRequested ? '<div class="submission-status" style="background:#FEF3C7;color:#92400E;border-color:#FCD34D"><span>✏️</span> Amendments required - please review the feedback and resubmit.</div>' : learner.writtenSubmitted ? '<div class="submission-status status-submitted"><span>📬</span> Written tasks submitted - your assessor will review and provide feedback.</span>' : '')
         + writtenPrevHtml
         + '<div class="content-card"><h2>Task descriptions</h2>'
         + '<div style="display:grid;gap:1rem;margin:1.25rem 0">'
-        + '<div style="padding:1rem;background:var(--teal-pale);border-radius:var(--radius);border-left:4px solid var(--teal)"><strong>Task 1:</strong> Explain the consent process as it applies to fluoride varnish application (400-600 words)</div>'
-        + '<div style="padding:1rem;background:var(--teal-pale);border-radius:var(--radius);border-left:4px solid var(--teal)"><strong>Task 2:</strong> Explain your responsibilities as a GDC registrant and the professional and legal requirements when applying fluoride varnish (400-600 words)</div>'
-        + '<div style="padding:1rem;background:var(--teal-pale);border-radius:var(--radius);border-left:4px solid var(--teal)"><strong>Task 3:</strong> Explain the science of fluoride and how it prevents dental caries (400-600 words)</div>'
+        + '<div style="padding:1rem;background:var(--teal-pale);border-radius:var(--radius);border-left:4px solid var(--teal)"><strong>Task 1:</strong> Explain the consent process as it applies to fluoride varnish application <span style="color:var(--ink-light);font-size:0.85rem">(at least 400 words)</span><div style="font-size:0.88rem;margin-top:0.4rem">Your answer should cover:</div><ul style="margin:0.25rem 0 0 1.1rem;font-size:0.88rem;line-height:1.6"><li>What valid consent means</li><li>How consent differs for different patient groups, including children (Gillick competence) and adults who lack capacity</li><li>How you obtain and document consent</li><li>What you would do if a patient or parent declines treatment</li></ul></div>'
+        + '<div style="padding:1rem;background:var(--teal-pale);border-radius:var(--radius);border-left:4px solid var(--teal)"><strong>Task 2:</strong> Explain your responsibilities as a GDC registrant and the professional and legal requirements when applying fluoride varnish <span style="color:var(--ink-light);font-size:0.85rem">(at least 400 words)</span><div style="font-size:0.88rem;margin-top:0.4rem">Your answer should cover:</div><ul style="margin:0.25rem 0 0 1.1rem;font-size:0.88rem;line-height:1.6"><li>Scope of practice, and what it means to be trained, competent and indemnified</li><li>The need for a prescription (patient specific direction) from a dentist for each patient</li><li>Your duty to raise concerns</li><li>The importance of accurate, contemporaneous record keeping</li><li>How you will maintain your competence, including CPD</li></ul></div>'
+        + '<div style="padding:1rem;background:var(--teal-pale);border-radius:var(--radius);border-left:4px solid var(--teal)"><strong>Task 3:</strong> Explain the science of fluoride and how it prevents dental caries <span style="color:var(--ink-light);font-size:0.85rem">(at least 400 words)</span><div style="font-size:0.88rem;margin-top:0.4rem">Your answer should cover:</div><ul style="margin:0.25rem 0 0 1.1rem;font-size:0.88rem;line-height:1.6"><li>What fluoride is and where it is found naturally</li><li>How fluoride prevents decay: remineralisation, inhibition of demineralisation and antibacterial action</li><li>The evidence for fluoride varnish in the UK, including Delivering Better Oral Health</li><li>The risks associated with fluoride, including toxicity and fluorosis</li></ul></div>'
         + '</div>'
-        + '<a href="https://fluoride.dentalnurse.training/DNT_FVA_WrittenTasks.pdf" target="_blank" class="btn btn-outline" style="margin-bottom:1.5rem">📥 Open written tasks reference</a>'
+        + '<a href="https://fluoride.dentalnurse.training/DNT_FVA_WrittenTasks.pdf" target="_blank" class="btn btn-outline" style="margin-bottom:1.5rem">📥 Written tasks guide (PDF)</a>'
         + '</div>'
         + tasksFormHtml
         + writtenHistoryHtml
@@ -612,8 +612,8 @@ return '<div class="content-card" style="cursor:' + (allPassed?'pointer':'defaul
             + '<label for="caseStudy' + i + '" style="font-weight:600;font-size:0.95rem"><strong>Case Study ' + i + '</strong></label>'
             + '<span style="font-size:0.85rem;color:' + statusColor + ';font-weight:700">' + statusText + ' • ' + wordCount + ' words</span>'
             + '</div>'
-            + '<textarea id="caseStudy' + i + '" style="width:100%;min-height:200px;padding:0.75rem;border:1px solid #ddd;border-radius:4px;font-family:\'Nunito Sans\',sans-serif;font-size:0.95rem;line-height:1.6;resize:vertical" placeholder="Describe a patient case you treated, including their age group, presenting concern, and application details..." onchange="saveCaseStudy(' + i + ')" oninput="updateCaseStudyCount(' + i + ')">' + esc(caseText) + '</textarea>'
-            + '<div style="font-size:0.8rem;color:var(--ink-light);margin-top:0.4rem">' + charCount + ' characters · <a href="https://fluoride.dentalnurse.training/DNT_FVA_CaseStudy.pdf" target="_blank" style="color:#0084D4;text-decoration:underline">View template</a></div>'
+            + '<textarea id="caseStudy' + i + '" style="width:100%;min-height:200px;padding:0.75rem;border:1px solid #ddd;border-radius:4px;font-family:\'Nunito Sans\',sans-serif;font-size:0.95rem;line-height:1.6;resize:vertical" placeholder="Use the ten headings from the case study template: 1. Patient background, 2. Caries risk assessment, 3. Treatment plan, 4. Prescription and consent, 5. Step-by-step application, 6. Challenges, 7. Aftercare and communication, 8. What went well, 9. What you would improve, 10. Personal reflection" onchange="saveCaseStudy(' + i + ')" oninput="updateCaseStudyCount(' + i + ')">' + esc(caseText) + '</textarea>'
+            + '<div style="font-size:0.8rem;color:var(--ink-light);margin-top:0.4rem">' + charCount + ' characters · <a href="https://fluoride.dentalnurse.training/DNT_FVA_CaseStudy.pdf" target="_blank" style="color:#0084D4;text-decoration:underline">View case study template (10 headings)</a></div>'
             + '</div>';
         }
         caseStudiesFormHtml += '</div>';
@@ -881,15 +881,10 @@ return '<div class="content-card" style="cursor:' + (allPassed?'pointer':'defaul
     window.saveAllWrittenTasks = async () => {
       try {
         const updateData = {};
-        let allValid = true;
+        // Saving a draft never depends on word count (the minimum is checked when submitting)
+        const allValid = true;
         for (let i = 1; i <= 3; i++) {
           const text = document.getElementById('writtenTask' + i)?.value || '';
-          const wordCount = (text.match(/\b\w+\b/g) || []).length;
-          if (wordCount < 400 || wordCount > 600) {
-            allValid = false;
-            showToast('All tasks must be 400-600 words to submit.', 'error');
-            break;
-          }
           updateData['writtenTask' + i] = text;
         }
         if (allValid) {
@@ -986,10 +981,12 @@ return '<div class="content-card" style="cursor:' + (allPassed?'pointer':'defaul
       const rows = groups.map(g => {
         const st = statuses[g.gdc] || { state: 'none' };
         const gdcArg = String(g.gdc).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;').replace(/</g, '&lt;');
-        let badge, actions = '';
+        let badge, actions = '', detail = '';
         if (st.state === 'signed') {
           const when = st.data.signedAt && st.data.signedAt.toDate ? st.data.signedAt.toDate().toLocaleDateString('en-GB') : '';
           badge = pill('#E8F7EE', '#1A7F4B', '✓ Signed' + (when ? ' on ' + when : ''));
+          if (st.data.competenceConfirmed) detail += '<div style="font-size:0.85rem;margin-top:0.35rem;color:#1A7F4B">Competence confirmed for every application</div>';
+          if (st.data.supervisorComments) detail += '<div style="font-size:0.85rem;margin-top:0.35rem;white-space:pre-wrap"><strong>Supervisor comments:</strong> ' + esc(st.data.supervisorComments) + '</div>';
         } else if (st.state === 'awaiting') {
           badge = pill('#FEF3C7', '#92400E', 'Awaiting signature');
           if (isEditable) actions = '<button class="btn btn-outline btn-sm" onclick="sendSignoffRequest(\'' + gdcArg + '\', true)">↩ Resend email</button> <button class="btn btn-outline btn-sm" onclick="copySignoffLink(\'' + gdcArg + '\')">🔗 Copy link</button>';
@@ -1002,7 +999,7 @@ return '<div class="content-card" style="cursor:' + (allPassed?'pointer':'defaul
         }
         return '<div style="padding:0.75rem 1rem;border:1px solid #ddd;border-radius:4px;background:#fff;display:flex;flex-wrap:wrap;gap:0.75rem;align-items:center;justify-content:space-between">'
           + '<div><strong>' + esc(g.name) + '</strong> <span style="color:var(--ink-light);font-size:0.85rem">GDC ' + esc(g.gdc) + '</span>'
-          + '<div style="font-size:0.85rem;color:var(--ink-light);margin-top:0.2rem">Entr' + (g.nums.length > 1 ? 'ies ' : 'y ') + g.nums.join(', ') + (g.email ? ' · ' + esc(g.email) : ' · <span style="color:#B42318">no email on record</span>') + '</div></div>'
+          + '<div style="font-size:0.85rem;color:var(--ink-light);margin-top:0.2rem">Entr' + (g.nums.length > 1 ? 'ies ' : 'y ') + g.nums.join(', ') + (g.email ? ' · ' + esc(g.email) : ' · <span style="color:#B42318">no email on record</span>') + '</div>' + detail + '</div>'
           + '<div style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center">' + badge + actions + '</div></div>';
       }).join('');
       const allSigned = groups.length > 0 && groups.every(g => (statuses[g.gdc] || {}).state === 'signed');
@@ -1284,7 +1281,7 @@ return '<div class="content-card" style="cursor:' + (allPassed?'pointer':'defaul
             <p style="margin-bottom:0.75rem">The <strong>Dental Nurse Training Fluoride Varnish Application Course</strong> is a 10-hour verifiable CPD course. To receive your certificate you must complete all of the following:</p>
             <ul style="margin:0 0 1rem 1.25rem;line-height:1.9;font-size:0.9rem">
               <li>Complete all <strong>five theory modules</strong> and pass each end-of-module MCQ (75% pass mark; unlimited retakes)</li>
-              <li>Complete <strong>three written tasks</strong> (400-600 words each) and upload to the platform</li>
+              <li>Complete <strong>three written tasks</strong> (at least 400 words each) on the platform</li>
               <li>Complete a <strong>clinical logbook</strong> of <strong>10 supervised fluoride varnish applications</strong>, each countersigned by a GDC-registered supervisor who was physically present</li>
               <li>Complete <strong>two clinical case studies</strong></li>
               <li>Write a <strong>final reflective account</strong> (300-500 words)</li>

@@ -90,7 +90,10 @@ service cloud.firestore {
       // Signing: once only, adding just the signature
       allow update: if isAdmin() ||
         (!('signedAt' in resource.data) &&
-         changed().hasOnly(['signedName', 'signedGdc', 'signedAt']) &&
+         changed().hasOnly(['signedName', 'signedGdc', 'signedAt', 'competenceConfirmed', 'supervisorComments']) &&
+         (!('competenceConfirmed' in request.resource.data) || request.resource.data.competenceConfirmed == true) &&
+         (!('supervisorComments' in request.resource.data) ||
+           (request.resource.data.supervisorComments is string && request.resource.data.supervisorComments.size() <= 2000)) &&
          request.resource.data.signedAt == request.time &&
          request.resource.data.signedName is string && request.resource.data.signedName.size() > 0 &&
          request.resource.data.signedGdc is string && request.resource.data.signedGdc.size() > 0);
