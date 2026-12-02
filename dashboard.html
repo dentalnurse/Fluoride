@@ -386,37 +386,101 @@ return '<div class="content-card" style="cursor:' + (allPassed?'pointer':'defaul
       }
 
       let submissionHistoryHtml = '';
-      if (practicalHistory.length > 0 && learner.practicalSubmitted) {
-        submissionHistoryHtml = '<div class="content-card" style="margin-top:1.5rem;background:#F9F9F9">'
-          + '<h4 style="margin-bottom:1rem;font-size:0.95rem;color:var(--ink-mid)">📝 Submission history</h4>'
-          + '<div style="display:flex;flex-direction:column;gap:0.75rem">'
+      if (practicalHistory.length > 0) {
+        submissionHistoryHtml = '<div class="content-card" style="margin-top:1.5rem">'
+          + '<h2 style="margin-bottom:1rem">Submission history</h2>'
+          + '<div style="display:flex;flex-direction:column;gap:0.6rem">'
           + practicalHistory.map((sub, idx) => {
-              const date = new Date(sub.submittedAt).toLocaleString('en-GB');
-              const isAmendment = sub.isAmendment ? ' (Amendment)' : ' (Initial)';
-              return '<div style="padding:0.75rem;background:#fff;border:1px solid #ddd;border-radius:4px;font-size:0.9rem">'
-                + '<div><strong>Version ' + (idx+1) + isAmendment + '</strong> • ' + date + '</div>'
-                + (sub.fileUrl ? '<div style="margin-top:0.5rem">' + sub.fileUrl.split(', ').map((url, i) => '<a href="' + url + '" target="_blank" class="btn btn-outline btn-xs" style="display:inline-block;padding:0.3rem 0.6rem;font-size:0.8rem">📥 File ' + (i+1) + '</a>').join(' ') + '</div>' : '')
+              const date = sub.submittedAt ? new Date(sub.submittedAt).toLocaleString('en-GB') : 'Date not recorded';
+              const badge = sub.isAmendment
+                ? '<span style="background:#FEF3C7;color:#92400E;border:1px solid #FCD34D;border-radius:999px;padding:0.15rem 0.6rem;font-size:0.75rem;font-weight:700">Amendment</span>'
+                : '<span style="background:#E0F7FA;color:#006064;border:1px solid #80DEEA;border-radius:999px;padding:0.15rem 0.6rem;font-size:0.75rem;font-weight:700">Initial</span>';
+              const lbCount = Array.isArray(sub.logbookEntries) ? ' · ' + sub.logbookEntries.length + ' logbook entries' : '';
+              return '<div style="padding:0.75rem 1rem;background:#fff;border:1px solid #ddd;border-radius:4px;font-size:0.9rem;display:flex;flex-wrap:wrap;align-items:center;gap:0.6rem">'
+                + '<strong>Version ' + (idx+1) + '</strong>' + badge
+                + '<span style="color:var(--ink-light)">Submitted ' + date + lbCount + '</span>'
+                + (sub.fileUrl ? '<span style="width:100%">' + sub.fileUrl.split(', ').map((url, i) => '<a href="' + esc(url) + '" target="_blank" class="btn btn-outline btn-xs" style="display:inline-block;padding:0.3rem 0.6rem;font-size:0.8rem">📥 File ' + (i+1) + '</a>').join(' ') + '</span>' : '')
                 + '</div>';
-            }).join('')
+            }).reverse().join('')
           + '</div></div>';
       }
 
       const isEditable = !learner.practicalPassed && (!learner.practicalSubmitted || learner.practicalAmendmentsRequested);
-      const entriesHtml = entries.map((e, i) => '<div style="padding:1rem;background:#fff;border:1px solid #ddd;border-radius:4px;margin-bottom:0.75rem">'
-        + '<div style="display:flex;justify-content:space-between;align-items:start;gap:1rem">'
-        + '<div style="flex:1"><strong>Entry ' + (i+1) + '</strong><div style="font-size:0.9rem;color:var(--ink-light);margin-top:0.25rem">' + (e.date || 'No date') + ' · Supervisor: ' + (e.supervisor || 'Not recorded') + '</div></div>'
-        + (isEditable ? '<button onclick="editLogbookEntry(' + i + ')" style="background:none;border:none;color:#0084D4;cursor:pointer;padding:0.25rem;font-size:0.9rem">✏️ Edit</button><button onclick="deleteLogbookEntry(' + i + ')" style="background:none;border:none;color:#d32f2f;cursor:pointer;padding:0.25rem;font-size:0.9rem">🗑 Delete</button>' : '')
-        + '</div></div>').join('');
+      const editingIdx = (isEditable && window.editingEntryIndex !== undefined && entries[window.editingEntryIndex]) ? window.editingEntryIndex : undefined;
+      const tick = (ok) => ok ? '<span style="color:#1A7F4B;font-weight:700">✓ All</span>' : '<span style="color:#D97706;font-weight:700">Incomplete</span>';
+      const th = 'style="text-align:left;padding:0.5rem;background:#00838F;color:#fff;font-size:0.72rem;letter-spacing:0.03em;text-transform:uppercase;white-space:nowrap"';
+      const td = 'style="padding:0.5rem;border-bottom:1px solid #e5e7eb;font-size:0.85rem;vertical-align:top"';
+      const rowsHtml = entries.map((e, i) => {
+        const safeOk = e.safetyChecks && e.safetyChecks.asthma && e.safetyChecks.allergy && e.safetyChecks.ulcer;
+        const poOk = e.postOpGiven && e.postOpGiven.rinse && e.postOpGiven.food && e.postOpGiven.brush;
+        const consent = e.consent ? (e.consent.type === 'guardian' ? 'Parent/guardian' + (e.consent.guardianRel ? ' (' + esc(e.consent.guardianRel) + ')' : '') : 'Patient') : '-';
+        const supName = e.supervisorName || e.supervisor || '-';
+        return '<tr' + (i === editingIdx ? ' style="background:#FFF8E1"' : '') + '>'
+          + '<td ' + td + '>' + (i+1) + '</td>'
+          + '<td ' + td + '>' + esc(e.date ? new Date(e.date).toLocaleDateString('en-GB') : '-') + '</td>'
+          + '<td ' + td + '>' + esc(e.patientId || '-') + '</td>'
+          + '<td ' + td + '>' + esc(e.age || '-') + '</td>'
+          + '<td ' + td + '>' + esc(e.patientType || e.patient || '-') + '</td>'
+          + '<td ' + td + '>' + esc(e.product || '-') + '</td>'
+          + '<td ' + td + '>' + esc(e.rxName || '-') + (e.rxGdc ? '<br><span style="color:var(--ink-light);font-size:0.78rem">GDC ' + esc(e.rxGdc) + '</span>' : '') + '</td>'
+          + '<td ' + td + '>' + esc(supName) + (e.supervisorGdc ? '<br><span style="color:var(--ink-light);font-size:0.78rem">GDC ' + esc(e.supervisorGdc) + '</span>' : '') + '</td>'
+          + '<td ' + td + '>' + consent + '</td>'
+          + '<td ' + td + '>' + tick(safeOk) + '</td>'
+          + '<td ' + td + '>' + tick(poOk) + '</td>'
+          + (isEditable ? '<td ' + td + ' ><button onclick="editLogbookEntry(' + i + ')" style="background:none;border:none;color:#0084D4;cursor:pointer;padding:0.1rem;font-size:0.85rem;white-space:nowrap">✏️ Edit</button><br><button onclick="deleteLogbookEntry(' + i + ')" style="background:none;border:none;color:#d32f2f;cursor:pointer;padding:0.1rem;font-size:0.85rem;white-space:nowrap">🗑 Delete</button></td>' : '')
+          + '</tr>';
+      }).join('');
+      const entriesHtml = '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;min-width:900px">'
+        + '<thead><tr><th ' + th + '>#</th><th ' + th + '>Date</th><th ' + th + '>Patient ID</th><th ' + th + '>Age</th><th ' + th + '>Group</th><th ' + th + '>Product</th><th ' + th + '>Prescribed by</th><th ' + th + '>Supervisor</th><th ' + th + '>Consent</th><th ' + th + '>Safety checks</th><th ' + th + '>Post-op advice</th>' + (isEditable ? '<th ' + th + '></th>' : '') + '</tr></thead>'
+        + '<tbody>' + rowsHtml + '</tbody></table></div>';
 
       let logbookFormHtml = '';
-      if (isEditable && entries.length < 10) {
-        logbookFormHtml = '<div class="content-card" style="margin-bottom:1.25rem;background:#F0F9FF;border-left:4px solid #0084D4">'
-          + '<h3 style="margin-bottom:1rem">➕ Add Logbook Entry</h3>'
-          + '<div class="form-group"><label for="entryDate">Date of application *</label><input type="date" id="entryDate"/></div>'
-          + '<div class="form-group"><label for="entrySupervisor">Supervising clinician name *</label><input type="text" id="entrySupervisor" placeholder="e.g. Dr Jane Smith"/></div>'
-          + '<div class="form-group"><label for="entryPatient">Patient age group *</label><select id="entryPatient" style="width:100%;padding:0.5rem;border:1px solid #ddd;border-radius:4px"><option value="">Select...</option><option value="Child (under 18)">Child (under 18)</option><option value="Adult (18-65)">Adult (18-65)</option><option value="Older adult (65+)">Older adult (65+)</option></select></div>'
-          + '<div class="form-group"><label for="entryNotes">Application notes</label><textarea id="entryNotes" placeholder="Brief notes about the application" style="min-height:80px;width:100%;padding:0.5rem;border:1px solid #ddd;border-radius:4px"></textarea></div>'
-          + '<button class="btn btn-primary" onclick="addLogbookEntry()">Add Entry</button>'
+      if (isEditable && (entries.length < 10 || editingIdx !== undefined)) {
+        const e = editingIdx !== undefined ? entries[editingIdx] : {};
+        const sc = e.safetyChecks || {}, po = e.postOpGiven || {}, cn = e.consent || {};
+        const approvedSups = (learner.supervisors || []).filter(s => s.approved);
+        const curSupGdc = e.supervisorGdc || '';
+        const supOptions = '<option value="">Select supervisor...</option>' + approvedSups.map((s, i) => '<option value="' + i + '"' + (curSupGdc && s.gdc === curSupGdc ? ' selected' : '') + '>' + esc(s.name) + ' (GDC ' + esc(s.gdc) + ')</option>').join('');
+        const groups = ['Child (under 16)', 'Young person (16-17)', 'Adult (18-64)', 'Older adult (65+)'];
+        const groupOptions = '<option value="">Select...</option>' + groups.map(g => '<option' + ((e.patientType || e.patient) === g ? ' selected' : '') + '>' + g + '</option>').join('');
+        const chk = (id, on, label) => '<label style="display:flex;gap:0.5rem;align-items:flex-start;font-size:0.88rem;margin-bottom:0.4rem;font-weight:400"><input type="checkbox" id="' + id + '"' + (on ? ' checked' : '') + ' style="margin-top:0.2rem"/> <span>' + label + '</span></label>';
+        const row = 'style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0 1rem"';
+        logbookFormHtml = '<div class="content-card" id="logbookForm" style="margin-bottom:1.25rem;background:#F0F9FF;border-left:4px solid #0084D4">'
+          + '<h3 style="margin-bottom:1rem">' + (editingIdx !== undefined ? '✏️ Edit entry ' + (editingIdx+1) : '➕ Add logbook entry ' + (entries.length+1) + ' of 10') + '</h3>'
+          + '<h4 style="font-size:0.9rem;margin-bottom:0.5rem">Patient</h4>'
+          + '<div ' + row + '>'
+          + '<div class="form-group"><label for="entryDate">Date of application *</label><input type="date" id="entryDate" value="' + esc(e.date) + '"/></div>'
+          + '<div class="form-group"><label for="entryPatientId">Patient ID * <span style="font-weight:400;color:var(--ink-light)">(initials or practice code, not full name)</span></label><input type="text" id="entryPatientId" maxlength="20" placeholder="e.g. J.S. or 10452" value="' + esc(e.patientId) + '"/></div>'
+          + '<div class="form-group"><label for="entryAge">Age *</label><input type="number" id="entryAge" min="0" max="120" value="' + esc(e.age) + '"/></div>'
+          + '<div class="form-group"><label for="entryGroup">Patient group *</label><select id="entryGroup" style="width:100%;padding:0.5rem;border:1px solid #ddd;border-radius:4px">' + groupOptions + '</select></div>'
+          + '</div>'
+          + '<h4 style="font-size:0.9rem;margin:0.5rem 0">Product and prescription</h4>'
+          + '<div ' + row + '>'
+          + '<div class="form-group"><label for="entryProduct">Product used *</label><input type="text" id="entryProduct" list="productList" placeholder="e.g. Duraphat 22,600 ppm" value="' + esc(e.product) + '"/><datalist id="productList"><option value="Duraphat 22,600 ppm"><option value="Profluorid Varnish"><option value="Enamelast"><option value="Clinpro White Varnish"></datalist></div>'
+          + '<div class="form-group"><label for="entryRxName">Prescribed by *</label><input type="text" id="entryRxName" placeholder="e.g. Dr Jane Smith" value="' + esc(e.rxName) + '"/></div>'
+          + '<div class="form-group"><label for="entryRxGdc">Prescriber GDC number *</label><input type="text" id="entryRxGdc" value="' + esc(e.rxGdc) + '"/></div>'
+          + '<div class="form-group"><label for="entryRxDate">Date of prescription *</label><input type="date" id="entryRxDate" value="' + esc(e.rxDate) + '"/></div>'
+          + '</div>'
+          + '<h4 style="font-size:0.9rem;margin:0.5rem 0">Supervision and consent</h4>'
+          + '<div ' + row + '>'
+          + '<div class="form-group"><label for="entrySupervisor">Supervising clinician (present) *</label><select id="entrySupervisor" style="width:100%;padding:0.5rem;border:1px solid #ddd;border-radius:4px">' + supOptions + '</select></div>'
+          + '<div class="form-group"><label for="entryConsentType">Valid consent given by *</label><select id="entryConsentType" onchange="document.getElementById(\'guardianRelWrap\').style.display=this.value===\'guardian\'?\'block\':\'none\'" style="width:100%;padding:0.5rem;border:1px solid #ddd;border-radius:4px"><option value="">Select...</option><option value="patient"' + (cn.type === 'patient' ? ' selected' : '') + '>Patient</option><option value="guardian"' + (cn.type === 'guardian' ? ' selected' : '') + '>Parent / guardian</option></select></div>'
+          + '<div class="form-group" id="guardianRelWrap" style="display:' + (cn.type === 'guardian' ? 'block' : 'none') + '"><label for="entryGuardianRel">Relationship to patient *</label><input type="text" id="entryGuardianRel" placeholder="e.g. Mother" value="' + esc(cn.guardianRel) + '"/></div>'
+          + '</div>'
+          + '<div ' + row + '>'
+          + '<div><h4 style="font-size:0.9rem;margin:0.5rem 0">Safety checks completed *</h4>'
+          + chk('scAsthma', sc.asthma, 'Medical history checked, including asthma')
+          + chk('scAllergy', sc.allergy, 'Allergies checked, including colophony (rosin)')
+          + chk('scUlcer', sc.ulcer, 'Mouth checked for ulceration / ulcerative gingivitis or stomatitis')
+          + '</div>'
+          + '<div><h4 style="font-size:0.9rem;margin:0.5rem 0">Post-operative advice given *</h4>'
+          + chk('poRinse', po.rinse, 'Do not rinse straight after application')
+          + chk('poFood', po.food, 'Eating and drinking advice in line with product guidance')
+          + chk('poBrush', po.brush, 'Toothbrushing advice in line with product guidance')
+          + '</div></div>'
+          + '<div class="form-group" style="margin-top:0.5rem"><label for="entryNotes">Notes</label><textarea id="entryNotes" placeholder="Anything relevant about this application" style="min-height:70px;width:100%;padding:0.5rem;border:1px solid #ddd;border-radius:4px">' + esc(e.notes) + '</textarea></div>'
+          + '<div style="display:flex;gap:0.75rem;flex-wrap:wrap"><button class="btn btn-primary" onclick="addLogbookEntry()">' + (editingIdx !== undefined ? 'Save changes' : 'Add entry') + '</button>'
+          + (editingIdx !== undefined ? '<button class="btn btn-outline" onclick="cancelLogbookEdit()">Cancel</button>' : '') + '</div>'
           + '</div>';
       }
 
@@ -459,12 +523,13 @@ return '<div class="content-card" style="cursor:' + (allPassed?'pointer':'defaul
         + (learner.practicalPassed ? '<div class="submission-status status-submitted" style="background:#E8F7EE;color:#1A7F4B;border-color:rgba(26,127,75,0.2)"><span>✅</span> Practical portfolio passed! Well done.</div>' : learner.practicalAmendmentsRequested ? '<div class="submission-status" style="background:#FEF3C7;color:#92400E;border-color:#FCD34D"><span>✏️</span> Amendments required - please review the feedback and resubmit. You can edit your entries below.</div>' : learner.practicalSubmitted ? '<div class="submission-status status-submitted"><span>📬</span> Practical portfolio submitted - your assessor will review and provide feedback.</div>' : '')
         + previousSubmissionHtml
         + logbookFormHtml
-        + '<div class="content-card" style="margin-bottom:1.25rem"><h2>Clinical Logbook - ' + entries.length + '/10 entries</h2><p style="margin-bottom:1rem">Log each supervised fluoride varnish application. Each entry must include the date and supervising clinician name.</p>'
+        + '<div class="content-card" style="margin-bottom:1.25rem"><h2>Clinical Logbook - ' + entries.length + '/10 entries</h2><p style="margin-bottom:1rem">Log each supervised fluoride varnish application. Every field marked * must be completed. Use initials or a practice code for the patient, never their full name.</p>'
         + (entries.length > 0 ? entriesHtml : '<p style="color:var(--ink-light);font-style:italic">No entries yet. Add your first entry above.</p>')
         + '</div>'
         + caseStudiesFormHtml
-        + (!learner.practicalSubmitted || learner.practicalAmendmentsRequested ? '<div class="content-card"><h2>Submit your practical portfolio</h2><p style="margin-bottom:1rem">Make sure you have completed all 10 logbook entries and 2 case studies above, then click Submit.</p><div style="display:flex;gap:0.75rem;flex-wrap:wrap"><button class="btn btn-outline btn-sm" onclick="savePracticalDrafts()">💾 Save all</button><button class="btn btn-primary" id="practicalSubmitBtn" onclick="submitWork(\'practical\')">' + (learner.practicalAmendmentsRequested ? 'Resubmit amendments' : 'Submit practical portfolio') + '</button></div></div>' + submissionHistoryHtml : submissionHistoryHtml)
-        + (learner.practicalFeedback ? '<div class="callout" style="margin-top:1rem"><div class="callout-label">Assessor feedback</div><p>' + learner.practicalFeedback + '</p></div>' : '');
+        + (!learner.practicalSubmitted || learner.practicalAmendmentsRequested ? '<div class="content-card"><h2>Submit your practical portfolio</h2><p style="margin-bottom:1rem">Make sure you have completed all 10 logbook entries and 2 case studies above, then click Submit.</p><div style="display:flex;gap:0.75rem;flex-wrap:wrap"><button class="btn btn-outline btn-sm" onclick="savePracticalDrafts()">💾 Save all</button><button class="btn btn-primary" id="practicalSubmitBtn" onclick="submitWork(\'practical\')">' + (learner.practicalAmendmentsRequested ? 'Resubmit amendments' : 'Submit practical portfolio') + '</button></div></div>' : '')
+        + (learner.practicalFeedback ? '<div class="callout" style="margin-top:1rem"><div class="callout-label">Assessor feedback</div><p>' + learner.practicalFeedback + '</p></div>' : '')
+        + submissionHistoryHtml;
       setupUploadZone('practicalUpload', 'practicalFile');
     }
 
@@ -588,6 +653,7 @@ return '<div class="content-card" style="cursor:' + (allPassed?'pointer':'defaul
         } else if (type === 'practical') {
           newHistoryEntry.caseStudy1 = updateData.caseStudy1;
           newHistoryEntry.caseStudy2 = updateData.caseStudy2;
+          newHistoryEntry.logbookEntries = JSON.parse(JSON.stringify(learner.logbookEntries || []));
         } else if (type === 'reflection') {
           const text = document.getElementById('reflectionText')?.value;
           newHistoryEntry.text = text;
@@ -740,61 +806,82 @@ return '<div class="content-card" style="cursor:' + (allPassed?'pointer':'defaul
     };
 
     window.addLogbookEntry = async () => {
-      const date = document.getElementById('entryDate')?.value;
-      const supervisor = document.getElementById('entrySupervisor')?.value;
-      const patient = document.getElementById('entryPatient')?.value;
-      const notes = document.getElementById('entryNotes')?.value;
+      const v = (id) => (document.getElementById(id)?.value || '').trim();
+      const c = (id) => !!document.getElementById(id)?.checked;
+      const approvedSups = (learner.supervisors || []).filter(s => s.approved);
+      const sup = approvedSups[parseInt(v('entrySupervisor'), 10)];
+      const consentType = v('entryConsentType');
+      const entry = {
+        date: v('entryDate'), patientId: v('entryPatientId'), age: v('entryAge'), patientType: v('entryGroup'),
+        product: v('entryProduct'), rxName: v('entryRxName'), rxGdc: v('entryRxGdc'), rxDate: v('entryRxDate'),
+        supervisorName: sup ? sup.name : '', supervisorGdc: sup ? sup.gdc : '', supervisorEmail: sup ? (sup.email || '') : '',
+        supervisor: sup ? sup.name : '',
+        consent: { type: consentType, guardianRel: consentType === 'guardian' ? v('entryGuardianRel') : '' },
+        safetyChecks: { asthma: c('scAsthma'), allergy: c('scAllergy'), ulcer: c('scUlcer') },
+        postOpGiven: { rinse: c('poRinse'), food: c('poFood'), brush: c('poBrush') },
+        notes: v('entryNotes')
+      };
 
-      if (!date || !supervisor || !patient) {
-        showToast('Please fill in all required fields', 'error');
-        return;
-      }
+      const missing = [];
+      if (!entry.date) missing.push('date');
+      if (!entry.patientId) missing.push('patient ID');
+      if (!entry.age) missing.push('age');
+      if (!entry.patientType) missing.push('patient group');
+      if (!entry.product) missing.push('product');
+      if (!entry.rxName || !entry.rxGdc || !entry.rxDate) missing.push('prescriber details');
+      if (!sup) missing.push('supervisor');
+      if (!consentType || (consentType === 'guardian' && !entry.consent.guardianRel)) missing.push('consent');
+      if (!(entry.safetyChecks.asthma && entry.safetyChecks.allergy && entry.safetyChecks.ulcer)) missing.push('all safety checks');
+      if (!(entry.postOpGiven.rinse && entry.postOpGiven.food && entry.postOpGiven.brush)) missing.push('all post-op advice');
+      if (missing.length) { showToast('Please complete: ' + missing.join(', '), 'error'); return; }
+      if (entry.date > new Date().toISOString().slice(0, 10)) { showToast('The application date cannot be in the future.', 'error'); return; }
+      if (entry.rxDate > entry.date) { showToast('The prescription date must be on or before the application date.', 'error'); return; }
 
-      const entries = learner.logbookEntries || [];
-
-      if (window.editingEntryIndex !== undefined) {
-        entries[window.editingEntryIndex] = { date, supervisor, patient, notes, addedAt: entries[window.editingEntryIndex].addedAt, editedAt: new Date().toISOString() };
-        showToast('Entry updated ✅');
-        window.editingEntryIndex = undefined;
+      const entries = [...(learner.logbookEntries || [])];
+      const idx = window.editingEntryIndex;
+      if (idx !== undefined && entries[idx]) {
+        entry.addedAt = entries[idx].addedAt || new Date().toISOString();
+        entry.editedAt = new Date().toISOString();
+        entries[idx] = entry;
       } else {
-        entries.push({ date, supervisor, patient, notes, addedAt: new Date().toISOString() });
-        showToast('Entry added ✅');
+        if (entries.length >= 10) { showToast('You already have 10 entries.', 'error'); return; }
+        entry.addedAt = new Date().toISOString();
+        entries.push(entry);
       }
 
-      await updateDoc(doc(db, 'learners', uid), { logbookEntries: entries });
+      try {
+        await updateDoc(doc(db, 'learners', uid), { logbookEntries: entries });
+      } catch (err) {
+        console.error(err); showToast('Could not save the entry. Please try again.', 'error'); return;
+      }
       learner.logbookEntries = entries;
-
-      document.getElementById('entryDate').value = '';
-      document.getElementById('entrySupervisor').value = '';
-      document.getElementById('entryPatient').value = '';
-      document.getElementById('entryNotes').value = '';
-
+      window.editingEntryIndex = undefined;
+      showToast(idx !== undefined ? 'Entry updated ✅' : 'Entry added ✅');
       showSection('practical');
     };
 
     window.editLogbookEntry = (index) => {
-      const entries = learner.logbookEntries || [];
-      const entry = entries[index];
-
-      document.getElementById('entryDate').value = entry.date || '';
-      document.getElementById('entrySupervisor').value = entry.supervisor || '';
-      document.getElementById('entryPatient').value = entry.patient || '';
-      document.getElementById('entryNotes').value = entry.notes || '';
-
       window.editingEntryIndex = index;
-      showToast('Editing entry ' + (index+1) + '. Click "Add Entry" to save changes.');
-      document.getElementById('entryDate').focus();
+      showSection('practical');
+      document.getElementById('logbookForm')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+
+    window.cancelLogbookEdit = () => {
+      window.editingEntryIndex = undefined;
+      showSection('practical');
     };
 
     window.deleteLogbookEntry = async (index) => {
-      if (!confirm('Delete this entry?')) return;
-
-      const entries = learner.logbookEntries || [];
+      if (!confirm('Delete entry ' + (index+1) + '? This cannot be undone.')) return;
+      const entries = [...(learner.logbookEntries || [])];
       entries.splice(index, 1);
-
-      await updateDoc(doc(db, 'learners', uid), { logbookEntries: entries });
+      try {
+        await updateDoc(doc(db, 'learners', uid), { logbookEntries: entries });
+      } catch (err) {
+        console.error(err); showToast('Could not delete the entry. Please try again.', 'error'); return;
+      }
       learner.logbookEntries = entries;
-
+      window.editingEntryIndex = undefined;
       showToast('Entry deleted');
       showSection('practical');
     };
