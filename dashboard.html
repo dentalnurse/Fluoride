@@ -442,6 +442,8 @@ return '<div class="content-card" style="cursor:' + (allPassed?'pointer':'defaul
         const curSupGdc = e.supervisorGdc || '';
         const supOptions = '<option value="">Select supervisor...</option>' + approvedSups.map((s, i) => '<option value="' + i + '"' + (curSupGdc && s.gdc === curSupGdc ? ' selected' : '') + '>' + esc(s.name) + ' (GDC ' + esc(s.gdc) + ')</option>').join('');
         const groups = ['Child (under 16)', 'Young person (16-17)', 'Adult (18-64)', 'Older adult (65+)'];
+        const curGroup = e.patientType || e.patient;
+        if (curGroup && !groups.includes(curGroup)) groups.push(curGroup);
         const groupOptions = '<option value="">Select...</option>' + groups.map(g => '<option' + ((e.patientType || e.patient) === g ? ' selected' : '') + '>' + g + '</option>').join('');
         const chk = (id, on, label) => '<label style="display:flex;gap:0.5rem;align-items:flex-start;font-size:0.88rem;margin-bottom:0.4rem;font-weight:400"><input type="checkbox" id="' + id + '"' + (on ? ' checked' : '') + ' style="margin-top:0.2rem"/> <span>' + label + '</span></label>';
         const row = 'style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0 1rem"';
@@ -464,8 +466,8 @@ return '<div class="content-card" style="cursor:' + (allPassed?'pointer':'defaul
           + '<h4 style="font-size:0.9rem;margin:0.5rem 0">Supervision and consent</h4>'
           + '<div ' + row + '>'
           + '<div class="form-group"><label for="entrySupervisor">Supervising clinician (present) *</label><select id="entrySupervisor" style="width:100%;padding:0.5rem;border:1px solid #ddd;border-radius:4px">' + supOptions + '</select></div>'
-          + '<div class="form-group"><label for="entryConsentType">Valid consent given by *</label><select id="entryConsentType" onchange="document.getElementById(\'guardianRelWrap\').style.display=this.value===\'guardian\'?\'block\':\'none\'" style="width:100%;padding:0.5rem;border:1px solid #ddd;border-radius:4px"><option value="">Select...</option><option value="patient"' + (cn.type === 'patient' ? ' selected' : '') + '>Patient</option><option value="guardian"' + (cn.type === 'guardian' ? ' selected' : '') + '>Parent / guardian</option></select></div>'
-          + '<div class="form-group" id="guardianRelWrap" style="display:' + (cn.type === 'guardian' ? 'block' : 'none') + '"><label for="entryGuardianRel">Relationship to patient *</label><input type="text" id="entryGuardianRel" placeholder="e.g. Mother" value="' + esc(cn.guardianRel) + '"/></div>'
+          + '<div class="form-group"><label for="entryConsentType">Valid consent given by *</label><select id="entryConsentType" onchange="document.getElementById(\'guardianRelWrap\').style.display=this.value===\'guardian\'?\'block\':\'none\'" style="width:100%;padding:0.5rem;border:1px solid #ddd;border-radius:4px"><option value="">Select...</option><option value="self"' + ((cn.type === 'self' || cn.type === 'patient') ? ' selected' : '') + '>Patient (self)</option><option value="guardian"' + (cn.type === 'guardian' ? ' selected' : '') + '>Parent / guardian</option></select></div>'
+          + '<div id="guardianRelWrap" style="display:' + (cn.type === 'guardian' ? 'block' : 'none') + '"><div class="form-group"><label for="entryGuardianName">Parent / guardian name *</label><input type="text" id="entryGuardianName" value="' + esc(cn.guardianName) + '"/></div><div class="form-group"><label for="entryGuardianRel">Relationship to patient *</label><input type="text" id="entryGuardianRel" placeholder="e.g. Mother" value="' + esc(cn.guardianRel) + '"/></div></div>'
           + '</div>'
           + '<div ' + row + '>'
           + '<div><h4 style="font-size:0.9rem;margin:0.5rem 0">Safety checks completed *</h4>'
@@ -951,7 +953,7 @@ return '<div class="content-card" style="cursor:' + (allPassed?'pointer':'defaul
         product: v('entryProduct'), rxName: v('entryRxName'), rxGdc: v('entryRxGdc'), rxDate: v('entryRxDate'),
         supervisorName: sup ? sup.name : '', supervisorGdc: sup ? sup.gdc : '', supervisorEmail: sup ? (sup.email || '') : '',
         supervisor: sup ? sup.name : '',
-        consent: { type: consentType, guardianRel: consentType === 'guardian' ? v('entryGuardianRel') : '' },
+        consent: { type: consentType, guardianName: consentType === 'guardian' ? v('entryGuardianName') : '', guardianRel: consentType === 'guardian' ? v('entryGuardianRel') : '' },
         safetyChecks: { asthma: c('scAsthma'), allergy: c('scAllergy'), ulcer: c('scUlcer') },
         postOpGiven: { rinse: c('poRinse'), food: c('poFood'), brush: c('poBrush') },
         notes: v('entryNotes')
@@ -965,7 +967,7 @@ return '<div class="content-card" style="cursor:' + (allPassed?'pointer':'defaul
       if (!entry.product) missing.push('product');
       if (!entry.rxName || !entry.rxGdc || !entry.rxDate) missing.push('prescriber details');
       if (!sup) missing.push('supervisor');
-      if (!consentType || (consentType === 'guardian' && !entry.consent.guardianRel)) missing.push('consent');
+      if (!consentType || (consentType === 'guardian' && (!entry.consent.guardianName || !entry.consent.guardianRel))) missing.push('consent');
       if (!(entry.safetyChecks.asthma && entry.safetyChecks.allergy && entry.safetyChecks.ulcer)) missing.push('all safety checks');
       if (!(entry.postOpGiven.rinse && entry.postOpGiven.food && entry.postOpGiven.brush)) missing.push('all post-op advice');
       if (missing.length) { showToast('Please complete: ' + missing.join(', '), 'error'); return; }
