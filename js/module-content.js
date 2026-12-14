@@ -5,7 +5,7 @@ const MODULE_CONTENT = {
 <h2>Module 1 - Fluoride Science and Caries Prevention</h2>
 
 <h3>What is fluoride?</h3>
-<p>Fluoride is a naturally occurring mineral - a negatively charged ion of the element fluorine - found in soil, water, food and the human body. It is not a synthetic chemical; it occurs naturally in varying concentrations across the world. In dental practice, fluoride concentration is measured in parts per million (ppm). Fluoride varnish products vary in their concentration - always check the product specification and manufacturer's guidance for the specific preparation you are using.</p>
+<p>Fluoride is a naturally occurring mineral - a negatively charged ion of the element fluorine - found in soil, water, food and the human body. It is not a synthetic chemical; it occurs naturally in varying concentrations across the world. In dental practice, fluoride concentration is measured in parts per million (ppm). Fluoride varnish products vary in their concentration - always check the product specification and manufacturer's guidance for the specific preparation you are using. The standard UK fluoride varnish is <strong>5% sodium fluoride</strong>, which delivers <strong>22,600 ppm fluoride</strong> (2.26% fluoride). Sodium fluoride is only part fluoride by weight, which is why the two percentages differ. Prescriptions and notes usually record it as 5% sodium fluoride varnish.</p>
 <p>Fluoride is found naturally in: drinking water, tea, fish eaten with bones, and some mineral waters. Some areas of the UK have water fluoridation programmes that bring natural levels up to around 1 ppm.</p>
 
 <h3>Understanding dental caries</h3>
@@ -214,9 +214,11 @@ const MODULE_CONTENT = {
 
 <h3>Aftercare advice</h3>
 <ul>
-  <li>Follow the aftercare in the product guidance - times differ between varnishes. For Duraphat: <strong>no eating solid food and no brushing for at least 4 hours</strong></li>
-  <li>Avoid hard, sticky or crunchy foods for the rest of the day</li>
-  <li>Do not brush teeth until <strong>the following morning</strong> - maximises fluoride contact time</li>
+  <li>No eating or drinking for <strong>at least 30 minutes</strong>. Delaying eating for longer, ideally several hours, gives the varnish the greatest benefit</li>
+  <li>Soft foods for the rest of the day help the varnish stay on the teeth - avoid hard, sticky or crunchy foods</li>
+  <li><strong>Do not brush until bedtime</strong>, then brush as usual with fluoride toothpaste</li>
+  <li>If the patient takes fluoride supplements (drops or tablets), they should not take them for 2 days after treatment</li>
+  <li>Always check the product instructions, as some varnishes give longer times</li>
   <li>Yellow or orange tint on teeth is normal and wears off in 24-48 hours</li>
   <li>Different texture on teeth is temporary and normal</li>
   <li>Continue with normal fluoride toothpaste twice daily as usual</li>
